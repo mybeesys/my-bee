@@ -1020,6 +1020,7 @@ return [
     'login_email_or_username' => 'Email or username',
     'login_forgot_password' => 'Forgot password?',
     'login_submit' => 'Sign in',
+    'product_switch' => 'Choose a platform',
     'login_welcome_title' => 'Welcome back',
     'login_welcome_text' => 'Sign in with your email or username to continue.',
     'login_terms' => 'Terms',

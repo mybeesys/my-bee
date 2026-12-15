@@ -5,6 +5,73 @@
         && system_brand_logo_url() !== system_logo_icon_url();
 @endphp
 
+<style>
+    .login-product {
+        display: inline-flex;
+        direction: ltr;
+        align-items: center;
+        gap: 0.12rem;
+        margin-top: 1rem;
+        padding: 0.2rem;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid #efe8d6;
+        box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+
+    .login-product__item {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.32rem;
+        min-height: 2rem;
+        padding: 0.28rem 0.9rem;
+        border-radius: 999px;
+        color: #78716c;
+        background: transparent;
+        font-family: Cairo, sans-serif;
+        font-size: 0.82rem;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0;
+        white-space: nowrap;
+        text-decoration: none;
+    }
+
+    .tenant-login-page a.login-product__item,
+    .tenant-login-page a.login-product__item:hover,
+    .tenant-login-page a.login-product__item:focus,
+    .tenant-login-page a.login-product__item:active {
+        color: #78716c;
+        background: transparent;
+        text-decoration: none;
+    }
+
+    .tenant-login-page a.login-product__item:hover,
+    .tenant-login-page a.login-product__item:focus-visible {
+        color: #6a5014;
+        background: rgba(235, 184, 30, 0.16);
+    }
+
+    .tenant-login-page a.login-product__item:focus-visible {
+        outline: 2px solid #ebb81e;
+        outline-offset: 2px;
+    }
+
+    .login-product__item.is-current {
+        background: #ebb81e;
+        color: #1c1917;
+        box-shadow: inset 0 0 0 1px rgba(180, 130, 10, 0.08);
+    }
+
+    .login-product__icon {
+        width: 0.78rem;
+        height: 0.78rem;
+        display: block;
+        flex: none;
+    }
+</style>
+
 <div class="tenant-login-page" dir="{{ __('filament-panels::layout.direction') }}">
     <div class="tenant-login-card">
         <div class="tenant-login-card__accent" aria-hidden="true"></div>
@@ -60,6 +127,16 @@
                     @unless ($usesFullBrandLogo)
                         <p class="tenant-login-brand__name">{{ config('app.name', 'MY BEE') }}</p>
                     @endunless
+
+                    <nav class="login-product" aria-label="{{ __('fields.product_switch') }}">
+                        <span class="login-product__item is-current" aria-current="page">My Bee Lite</span>
+                        <a class="login-product__item" href="https://mybeesystem.net/login" rel="noopener noreferrer">
+                            <span>My Bee</span>
+                            <svg class="login-product__icon" viewBox="0 0 16 16" aria-hidden="true">
+                                <path d="M4 12 12 4M7 4h5v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </a>
+                    </nav>
 
                     <h2 class="tenant-login-brand__title">
                         {{ __('fields.login_welcome_title') }}

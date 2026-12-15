@@ -1025,6 +1025,7 @@ return [
     'login_email_or_username' => 'الإيميل أو اسم المستخدم',
     'login_forgot_password' => 'نسيت كلمة المرور؟',
     'login_submit' => 'سجل الدخول',
+    'product_switch' => 'اختيار المنصة',
     'login_welcome_title' => 'مرحباً بعودتك',
     'login_welcome_text' => 'سجل الدخول ببريدك أو اسم المستخدم لمتابعة العمل.',
     'login_terms' => 'الشروط',
