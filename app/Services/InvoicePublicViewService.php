@@ -55,6 +55,9 @@ class InvoicePublicViewService
             'vatSummary' => $vatSummary,
             'qrPayload' => $qr['qrPayload'],
             'qrDataUri' => $qr['qrDataUri'],
+            'qrImageUrl' => filled($qr['qrPayload']) && filled($invoice->uid)
+                ? route('public.invoice.qr', ['uid' => $invoice->uid])
+                : null,
             'qrKind' => $qr['qrKind'],
             'trn' => $qr['trn'],
             'companyName' => $companyName,

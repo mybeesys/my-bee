@@ -353,6 +353,7 @@
                     <p>{{ __('fields.payment_status') }}: {{ $invoice->getPaymentStatus($locale) }}</p>
                     @include('partials.document-qr', [
                         'qrPayload' => $qrPayload ?? null,
+                        'qrImageUrl' => $qrImageUrl ?? null,
                         'qrDataUri' => $qrDataUri ?? null,
                         'qrKind' => $qrKind ?? null,
                         'qrImageId' => 'invoice-qr-image',

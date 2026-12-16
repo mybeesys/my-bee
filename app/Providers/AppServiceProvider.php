@@ -96,7 +96,7 @@ class AppServiceProvider extends ServiceProvider
                 try {
                     $loginUrl = Filament::getLoginUrl();
                 } catch (Throwable) {
-                    $loginUrl = url('/login');
+                    $loginUrl = panel_login_url();
                 }
 
                 return $loginUrl

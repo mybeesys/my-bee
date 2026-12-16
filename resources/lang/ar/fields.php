@@ -346,6 +346,7 @@ return [
     'other_payment_method' => 'طريقة دفع اخري',
     'process_no' => 'رقم العملية للتحويلات',
     'delivery_address' => 'عنوان التوصيل',
+    'location' => 'الموقع',
     'delivery_address_hint' => 'العنوان التفصيلي لتوصيل الطلبات أو الفواتير، مثل: رقم المبنى، الشارع، أو معلم قريب.',
     'postal_code' => 'الرمز البريدي',
     'discount' => 'الخصم',

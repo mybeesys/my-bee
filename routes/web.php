@@ -77,15 +77,21 @@ if (config('app.env') === "production") {
     });
 }
 
-Route::get('/login', function () {
-    return redirect()->guest(tenant_panel_login_url());
-})->name('login')->domain(parse_url((string) config('app.url'), PHP_URL_HOST) ?: null);
+Route::match(['get', 'head', 'post'], '/auth/login', function () {
+    return redirect()->guest(panel_login_url(), 303);
+})->name('login');
 
 Route::get('/einvoice/{uid}', [\App\Http\Controllers\PublicInvoiceController::class, 'show'])
     ->name('public.invoice.show');
 
+Route::get('/einvoice/{uid}/qr', [\App\Http\Controllers\PublicInvoiceController::class, 'qr'])
+    ->name('public.invoice.qr');
+
 Route::get('/subscription-invoice/{uid}', [\App\Http\Controllers\PublicSubscriptionInvoiceController::class, 'show'])
     ->name('public.subscription-invoice.show');
+
+Route::get('/subscription-invoice/{uid}/qr', [\App\Http\Controllers\PublicSubscriptionInvoiceController::class, 'qr'])
+    ->name('public.subscription-invoice.qr');
 
 Route::get('/media/{path}', [\App\Http\Controllers\PublicStorageController::class, 'show'])
     ->where('path', '.*')

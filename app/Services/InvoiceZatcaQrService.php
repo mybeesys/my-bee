@@ -11,6 +11,7 @@ use chillerlan\QRCode\Output\QRGdImagePNG;
 use chillerlan\QRCode\Output\QRMarkupSVG;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
+use Illuminate\Http\Response;
 use Throwable;
 
 class InvoiceZatcaQrService
@@ -199,27 +200,76 @@ class InvoiceZatcaQrService
 
     public function qrDataUriFromPayload(?string $payload): ?string
     {
+        $binary = $this->qrBinaryFromPayload($payload);
+
+        if ($binary === null) {
+            return null;
+        }
+
+        return $this->binaryToDataUri($binary['mime'], $binary['contents']);
+    }
+
+    /**
+     * @return array{mime: string, contents: string}|null
+     */
+    public function qrBinaryFromPayload(?string $payload): ?array
+    {
         if ($payload === null || $payload === '') {
             return null;
         }
 
         try {
             if (extension_loaded('gd') && class_exists(QRGdImagePNG::class)) {
-                return (new QRCode($this->pngOptions()))->render($payload);
-            }
+                $options = $this->pngOptions();
+                $options->outputBase64 = false;
+                $png = (new QRCode($options))->render($payload);
 
-            return (new QRCode($this->svgOptions()))->render($payload);
+                if (is_string($png) && $png !== '') {
+                    return [
+                        'mime' => 'image/png',
+                        'contents' => $png,
+                    ];
+                }
+            }
         } catch (Throwable $exception) {
             report($exception);
-
-            try {
-                return (new QRCode($this->svgOptions()))->render($payload);
-            } catch (Throwable $fallbackException) {
-                report($fallbackException);
-
-                return null;
-            }
         }
+
+        try {
+            $options = $this->svgOptions();
+            $options->outputBase64 = false;
+            $svg = (new QRCode($options))->render($payload);
+
+            if (is_string($svg) && $svg !== '') {
+                return [
+                    'mime' => 'image/svg+xml',
+                    'contents' => $svg,
+                ];
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        return null;
+    }
+
+    public function httpResponseFromPayload(?string $payload): Response
+    {
+        $binary = $this->qrBinaryFromPayload($payload);
+
+        if ($binary === null) {
+            abort(404);
+        }
+
+        return response($binary['contents'], 200, [
+            'Content-Type' => $binary['mime'],
+            'Cache-Control' => 'public, max-age=604800',
+        ]);
+    }
+
+    public function binaryToDataUri(string $mime, string $contents): string
+    {
+        return sprintf('data:%s;base64,%s', $mime, base64_encode($contents));
     }
 
     public function normalizeDataUri(?string $uri): ?string
@@ -230,6 +280,12 @@ class InvoiceZatcaQrService
 
         if (str_starts_with($uri, 'data:')) {
             return $uri;
+        }
+
+        $trimmed = ltrim($uri);
+
+        if (str_starts_with($trimmed, '<svg') || str_contains($trimmed, '<svg ')) {
+            return $this->binaryToDataUri('image/svg+xml', $uri);
         }
 
         return 'data:image/png;base64,' . $uri;

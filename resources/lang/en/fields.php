@@ -345,6 +345,7 @@ return [
     'other_payment_method' => 'Other payment_method',
     'process_no' => 'Process no',
     'delivery_address' => 'Delivery address',
+    'location' => 'Location',
     'delivery_address_hint' => 'Detailed address for delivering orders or invoices, e.g. building number, street, or nearby landmark.',
     'postal_code' => 'Postal code',
     'discount' => 'Discount',

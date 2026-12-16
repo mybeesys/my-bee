@@ -62,9 +62,9 @@ class Handler extends ExceptionHandler
     protected function resolveLoginUrl(): string
     {
         try {
-            return Filament::getLoginUrl() ?? url('/login');
+            return Filament::getLoginUrl() ?: panel_login_url();
         } catch (Throwable) {
-            return url('/login');
+            return panel_login_url();
         }
     }
 }

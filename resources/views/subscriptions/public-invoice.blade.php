@@ -717,14 +717,16 @@
 
                         @if($qrPayload ?? null)
                             <div class="invoice-qr">
-                                @if($qrDataUri ?? null)
+                                @if(($qrImageUrl ?? null) || ($qrDataUri ?? null))
                                     <img
-                                        src="{{ $qrDataUri }}"
+                                        src="{{ $qrImageUrl ?? $qrDataUri }}"
                                         alt="{{ ($qrKind ?? null) === \App\Services\InvoiceZatcaQrService::KIND_ZATCA ? __('fields.subscription_invoice_qr_hint') : __('fields.invoice_qr_document_hint') }}"
                                         id="subscription-invoice-qr-image"
                                         width="120"
                                         height="120"
-                                        onerror="window.renderDocumentQrFallback && window.renderDocumentQrFallback('subscription-invoice-qr-image')"
+                                        @unless($qrImageUrl ?? null)
+                                            onerror="window.renderDocumentQrFallback && window.renderDocumentQrFallback('subscription-invoice-qr-image')"
+                                        @endunless
                                     >
                                 @else
                                     <img

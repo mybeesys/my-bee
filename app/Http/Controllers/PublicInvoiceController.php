@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\Setting;
 use App\Services\InvoicePdfService;
 use App\Services\InvoicePublicViewService;
+use App\Services\InvoiceZatcaQrService;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
@@ -35,6 +36,24 @@ class PublicInvoiceController extends Controller
         }
 
         return (new InvoicePdfService())->stream($invoice);
+    }
+
+    public function qr(string $uid): Response
+    {
+        $invoice = $this->resolveInvoice($uid);
+        $settings = $this->tenantSettings($invoice->tenant_id);
+        $companyName = trim((string) ($settings['company.name'] ?? '')) ?: (string) $invoice->tenant->name;
+        $documentUrl = route('public.invoice.show', ['uid' => $invoice->uid]);
+        $qrService = InvoiceZatcaQrService::instance();
+        $qr = $qrService->buildInvoiceQr(
+            $invoice,
+            $invoice->tenant,
+            $companyName,
+            $settings,
+            $documentUrl,
+        );
+
+        return $qrService->httpResponseFromPayload($qr['qrPayload']);
     }
 
     protected function resolveInvoice(string $uid): Invoice

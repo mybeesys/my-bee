@@ -1096,13 +1096,48 @@ if (!function_exists('system_logo_url')) {
     }
 }
 
+if (! function_exists('filament_panel_host')) {
+    function filament_panel_host(string $panel = 'tenant'): string
+    {
+        $isLocal = config('app.env') === 'local';
+
+        return match ($panel) {
+            'admin' => $isLocal ? 'admin.my-bee.test' : 'admin.mybeesystem.com',
+            default => $isLocal ? 'client.my-bee.test' : 'client.mybeesystem.com',
+        };
+    }
+}
+
+if (! function_exists('panel_login_url')) {
+    function panel_login_url(?\Illuminate\Http\Request $request = null): string
+    {
+        $request ??= request();
+        $host = strtolower((string) ($request?->getHost() ?: ''));
+        $panelId = str_starts_with($host, 'admin.') ? 'admin' : 'tenant';
+
+        try {
+            $url = \Filament\Facades\Filament::getPanel($panelId)->getLoginUrl();
+
+            if (filled($url)) {
+                return $url;
+            }
+        } catch (\Throwable) {
+            //
+        }
+
+        $scheme = $request?->getScheme() ?: 'https';
+
+        return $scheme.'://'.filament_panel_host($panelId).'/login';
+    }
+}
+
 if (! function_exists('tenant_panel_login_url')) {
     function tenant_panel_login_url(): string
     {
         try {
-            return \Filament\Facades\Filament::getPanel('tenant')->getLoginUrl() ?: url('/login');
+            return \Filament\Facades\Filament::getPanel('tenant')->getLoginUrl() ?: panel_login_url();
         } catch (\Throwable) {
-            return url('/login');
+            return panel_login_url();
         }
     }
 }
