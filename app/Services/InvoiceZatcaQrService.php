@@ -218,39 +218,73 @@ class InvoiceZatcaQrService
             return null;
         }
 
-        try {
-            if (extension_loaded('gd') && class_exists(QRGdImagePNG::class)) {
-                $options = $this->pngOptions();
-                $options->outputBase64 = false;
-                $png = (new QRCode($options))->render($payload);
+        $attempts = [];
 
-                if (is_string($png) && $png !== '') {
-                    return [
-                        'mime' => 'image/png',
-                        'contents' => $png,
-                    ];
-                }
-            }
-        } catch (Throwable $exception) {
-            report($exception);
+        if (extension_loaded('gd') && class_exists(QRGdImagePNG::class)) {
+            $attempts[] = $this->pngOptions();
         }
 
-        try {
-            $options = $this->svgOptions();
-            $options->outputBase64 = false;
-            $svg = (new QRCode($options))->render($payload);
+        $attempts[] = $this->svgOptions();
 
-            if (is_string($svg) && $svg !== '') {
-                return [
-                    'mime' => 'image/svg+xml',
-                    'contents' => $svg,
-                ];
+        foreach ($attempts as $options) {
+            try {
+                $options->outputBase64 = false;
+                $rendered = (new QRCode($options))
+                    ->addByteSegment($payload)
+                    ->render();
+
+                $binary = $this->renderedToBinary($rendered);
+
+                if ($binary !== null) {
+                    return $binary;
+                }
+            } catch (Throwable) {
+                continue;
             }
-        } catch (Throwable $exception) {
-            report($exception);
         }
 
         return null;
+    }
+
+    /**
+     * @return array{mime: string, contents: string}|null
+     */
+    protected function renderedToBinary(mixed $rendered): ?array
+    {
+        if (! is_string($rendered) || $rendered === '') {
+            return null;
+        }
+
+        if (str_starts_with($rendered, 'data:')) {
+            if (! preg_match('#^data:([^;,]+);base64,(.+)$#s', $rendered, $matches)) {
+                return null;
+            }
+
+            $contents = base64_decode($matches[2], true);
+
+            if ($contents === false || $contents === '') {
+                return null;
+            }
+
+            return [
+                'mime' => $matches[1],
+                'contents' => $contents,
+            ];
+        }
+
+        $trimmed = ltrim($rendered);
+
+        if (str_starts_with($trimmed, '<svg') || str_contains($trimmed, '<svg ')) {
+            return [
+                'mime' => 'image/svg+xml',
+                'contents' => $rendered,
+            ];
+        }
+
+        return [
+            'mime' => 'image/png',
+            'contents' => $rendered,
+        ];
     }
 
     public function httpResponseFromPayload(?string $payload): Response
@@ -295,7 +329,7 @@ class InvoiceZatcaQrService
     {
         return new QROptions([
             'outputInterface' => QRGdImagePNG::class,
-            'outputBase64' => true,
+            'outputBase64' => false,
             'eccLevel' => EccLevel::M,
             'scale' => 5,
             'quietzoneSize' => 2,
@@ -307,7 +341,7 @@ class InvoiceZatcaQrService
     {
         return new QROptions([
             'outputInterface' => QRMarkupSVG::class,
-            'outputBase64' => true,
+            'outputBase64' => false,
             'eccLevel' => EccLevel::M,
             'scale' => 5,
             'quietzoneSize' => 2,

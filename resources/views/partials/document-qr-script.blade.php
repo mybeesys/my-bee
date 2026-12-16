@@ -8,12 +8,18 @@
             const image = document.getElementById(imageId || 'document-qr-image');
             const payload = window.__documentQrPayloads[imageId || 'document-qr-image'];
 
-            if (!image || !payload || typeof QRCode === 'undefined') {
+            if (!image || !payload || image.dataset.qrFallbackApplied === '1') {
+                return;
+            }
+
+            image.dataset.qrFallbackApplied = '1';
+
+            if (typeof QRCode === 'undefined') {
                 return;
             }
 
             QRCode.toDataURL(payload, {
-                width: 120,
+                width: 240,
                 margin: 1,
                 errorCorrectionLevel: 'M',
             }, function (error, url) {
@@ -27,7 +33,15 @@
             const imageId = @json($qrImageId ?? 'document-qr-image');
             const image = document.getElementById(imageId);
 
-            if (!image || !image.getAttribute('src')) {
+            if (!image) {
+                return;
+            }
+
+            image.addEventListener('error', function () {
+                window.renderDocumentQrFallback(imageId);
+            });
+
+            if (!image.getAttribute('src') || (image.complete && image.naturalWidth === 0)) {
                 window.renderDocumentQrFallback(imageId);
             }
         });

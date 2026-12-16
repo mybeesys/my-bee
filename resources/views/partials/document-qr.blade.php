@@ -4,7 +4,7 @@
     $qrDataUri = $qrDataUri ?? null;
     $qrKind = $qrKind ?? null;
     $qrImageId = $qrImageId ?? 'document-qr-image';
-    $qrSrc = $qrImageUrl ?: $qrDataUri;
+    $qrSrc = $qrDataUri ?: $qrImageUrl;
     $qrLabel = $qrLabel ?? match ($qrKind) {
         \App\Services\InvoiceZatcaQrService::KIND_ZATCA => __('fields.subscription_invoice_qr_hint'),
         \App\Services\InvoiceZatcaQrService::KIND_DOCUMENT => __('fields.invoice_qr_document_hint'),
@@ -22,9 +22,7 @@
                     id="{{ $qrImageId }}"
                     width="120"
                     height="120"
-                    @unless($qrImageUrl)
-                        onerror="window.renderDocumentQrFallback && window.renderDocumentQrFallback('{{ $qrImageId }}')"
-                    @endunless
+                    onerror="window.renderDocumentQrFallback && window.renderDocumentQrFallback('{{ $qrImageId }}')"
                 >
             @else
                 <img
