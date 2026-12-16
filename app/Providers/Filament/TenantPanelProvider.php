@@ -70,8 +70,6 @@ class TenantPanelProvider extends PanelProvider
                 ChooseRegistrationPlan::routes($panel);
                 CompleteRegistrationPayment::routes($panel);
 
-                Route::post('/login', LoginTenant::class);
-
                 Route::middleware([Authenticate::class])->group(function (): void {
                     Route::get('/subscription/pay/{uid}', [HyperPayCheckoutController::class, 'show'])
                         ->name('hyperpay.checkout');

@@ -57,7 +57,9 @@ class LoginTenant extends SimplePage
         }
 
         if (Filament::auth()->check()) {
-            redirect()->intended(Filament::getUrl());
+            $this->redirect(filament_panel_home_url(), navigate: false);
+
+            return;
         }
 
         $this->form->fill();
@@ -141,6 +143,13 @@ class LoginTenant extends SimplePage
         }
 
         session()->regenerate();
+
+        $intended = session('url.intended');
+        $intendedPath = is_string($intended) ? trim((string) (parse_url($intended, PHP_URL_PATH) ?: ''), '/') : '';
+
+        if (in_array($intendedPath, ['login', 'auth/login'], true) || str_ends_with($intendedPath, '/login')) {
+            session()->forget('url.intended');
+        }
 
         return app(LoginResponse::class);
     }

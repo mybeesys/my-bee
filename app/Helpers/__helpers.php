@@ -1142,5 +1142,35 @@ if (! function_exists('tenant_panel_login_url')) {
     }
 }
 
+if (! function_exists('filament_panel_home_url')) {
+    function filament_panel_home_url(): string
+    {
+        try {
+            $panel = \Filament\Facades\Filament::getCurrentPanel()
+                ?? \Filament\Facades\Filament::getPanel('tenant');
+
+            if ($panel->getId() === 'admin') {
+                return $panel->getUrl();
+            }
+
+            $user = \Filament\Facades\Filament::auth()->user();
+            $user?->loadMissing('tenants');
+            $tenant = \Filament\Facades\Filament::getTenant() ?? $user?->tenants?->first();
+
+            if ($tenant) {
+                return $panel->getUrl($tenant);
+            }
+
+            if ($panel->hasTenantRegistration()) {
+                return \App\Filament\Tenant\Pages\RegisterTenant::getUrl(panel: 'tenant');
+            }
+
+            return $panel->getUrl();
+        } catch (\Throwable) {
+            return panel_login_url();
+        }
+    }
+}
+
 
 

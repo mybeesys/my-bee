@@ -28,7 +28,6 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use ShuvroRoy\FilamentSpatieLaravelBackup\FilamentSpatieLaravelBackupPlugin;
 
@@ -104,9 +103,6 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->default()
             ->login()
-            ->routes(function (): void {
-                Route::post('/login', \Filament\Pages\Auth\Login::class);
-            })
             ->colors([
                 'primary' => Color::Amber,
             ])
