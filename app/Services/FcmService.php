@@ -5,42 +5,44 @@ namespace App\Services;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 class FcmService
 {
-    public function sendToTokens(array $tokens, string $title, string $body, ?string $image = null): array
+    public function sendToTokens(array $tokens, string $title, string $body, mixed $extra = null): array
     {
         $tokens = array_values(array_unique(array_filter($tokens, fn ($token) => is_string($token) && $token !== '')));
         $responses = [];
 
         foreach ($tokens as $token) {
-            $responses[] = $this->sendMessage([
-                'token' => $token,
-                'notification' => $this->notificationPayload($title, $body, $image),
-                'android' => ['priority' => 'high'],
-                'apns' => [
-                    'payload' => [
-                        'aps' => [
-                            'sound' => 'default',
-                            'badge' => 1,
-                        ],
-                    ],
-                ],
-            ]);
+            $responses[] = $this->sendMessage($this->buildMessage(['token' => $token], $title, $body, $extra));
         }
 
         return $responses;
     }
 
-    public function sendToTopic(string $topic, string $title, string $body, ?string $image = null): array
+    public function sendToTopic(string $topic, string $title, string $body, mixed $extra = null): array
     {
         $topic = trim(str_replace('/topics/', '', $topic), '/');
 
-        return $this->sendMessage([
-            'topic' => $topic,
+        return $this->sendMessage($this->buildMessage(['topic' => $topic], $title, $body, $extra));
+    }
+
+    /**
+     * @param  array<string, mixed>  $target
+     * @return array<string, mixed>
+     */
+    protected function buildMessage(array $target, string $title, string $body, mixed $extra): array
+    {
+        [$image, $data] = $this->normalizeExtra($extra);
+
+        $message = array_merge($target, [
             'notification' => $this->notificationPayload($title, $body, $image),
             'android' => ['priority' => 'high'],
             'apns' => [
+                'headers' => [
+                    'apns-priority' => '10',
+                ],
                 'payload' => [
                     'aps' => [
                         'sound' => 'default',
@@ -49,6 +51,51 @@ class FcmService
                 ],
             ],
         ]);
+
+        if ($data !== []) {
+            $message['data'] = $data;
+        }
+
+        return $message;
+    }
+
+    /**
+     * @return array{0: ?string, 1: array<string, string>}
+     */
+    protected function normalizeExtra(mixed $extra): array
+    {
+        if (is_string($extra) && $extra !== '') {
+            return str_starts_with($extra, 'http') ? [$extra, []] : [null, ['icon' => $extra]];
+        }
+
+        if (! is_array($extra)) {
+            return [null, []];
+        }
+
+        $image = is_string($extra['image'] ?? null) && $extra['image'] !== '' ? $extra['image'] : null;
+        $payload = $extra['data'] ?? $extra;
+        unset($payload['image']);
+
+        return [$image, $this->stringifyData(is_array($payload) ? $payload : [])];
+    }
+
+    /**
+     * @param  array<mixed, mixed>  $data
+     * @return array<string, string>
+     */
+    protected function stringifyData(array $data): array
+    {
+        $payload = [];
+
+        foreach ($data as $key => $value) {
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            $payload[(string) $key] = is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE);
+        }
+
+        return $payload;
     }
 
     /**
@@ -57,19 +104,40 @@ class FcmService
      */
     protected function sendMessage(array $message): array
     {
-        $projectId = (string) config('firebase.project_id');
+        try {
+            $projectId = $this->projectId();
 
-        $response = Http::withToken($this->accessToken())
-            ->acceptJson()
-            ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
-                'message' => $message,
-            ]);
+            $response = Http::withToken($this->accessToken())
+                ->acceptJson()
+                ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
+                    'message' => $message,
+                ]);
 
-        return [
-            'ok' => $response->successful(),
-            'status' => $response->status(),
-            'body' => $response->json() ?? $response->body(),
-        ];
+            return [
+                'ok' => $response->successful(),
+                'status' => $response->status(),
+                'body' => $response->json() ?? $response->body(),
+            ];
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return [
+                'ok' => false,
+                'status' => 0,
+                'body' => $exception->getMessage(),
+            ];
+        }
+    }
+
+    public function projectId(): string
+    {
+        $configured = trim((string) config('firebase.project_id'));
+
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        return (string) ($this->credentials()['project_id'] ?? '');
     }
 
     /**

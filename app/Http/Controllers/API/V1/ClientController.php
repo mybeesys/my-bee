@@ -62,6 +62,8 @@ class ClientController extends BaseController
 
             Subscription::subscribe(Plan::firstWhere('price', 0), $client);
 
+            $this->persistPushToken($user, $request);
+
             $token = $user->createToken("API token of " . $user->full_name)->plainTextToken;
 
             DB::commit();
@@ -116,6 +118,8 @@ class ClientController extends BaseController
         if (! $user->hasRole(User::ROLE_CLIENT) && $user->tenants->isEmpty()) {
             return $this->responder(__('messages.no_tenant_access'), 403)->respond();
         }
+
+        $this->persistPushToken($user, $request);
 
         $token = $user->createToken('API token of ' . $user->full_name)->plainTextToken;
 
@@ -225,9 +229,49 @@ class ClientController extends BaseController
     public function me(Request $request)
     {
         $user = auth('sanctum')->user();
+        $this->persistPushToken($user, $request);
         $user?->loadMissing(['client.subscription.plan', 'tenants']);
 
         return $this->responder(__('messages.updated'), 200, new UserResource($user))->respond();
+    }
+
+    public function storeFcmToken(Request $request)
+    {
+        $user = auth('sanctum')->user();
+        $this->persistPushToken($user, $request);
+
+        return $this->responder(__('messages.updated'), 200, [
+            'saved' => filled($user?->fcm_token),
+        ])->respond();
+    }
+
+    protected function persistPushToken(?User $user, Request $request): void
+    {
+        if (! $user) {
+            return;
+        }
+
+        $token = $request->input('fcm_token')
+            ?? $request->input('firebase_token')
+            ?? $request->input('device_token')
+            ?? $request->input('fcmToken')
+            ?? $request->input('firebaseToken');
+
+        $updates = [];
+
+        if (is_string($token) && trim($token) !== '') {
+            $updates['fcm_token'] = trim($token);
+        }
+
+        $deviceId = $request->input('device_id') ?? $request->input('deviceId');
+
+        if (is_string($deviceId) && trim($deviceId) !== '') {
+            $updates['device_id'] = trim($deviceId);
+        }
+
+        if ($updates !== []) {
+            $user->forceFill($updates)->save();
+        }
     }
 
 }

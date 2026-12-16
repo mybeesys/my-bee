@@ -38,6 +38,11 @@ Route::group(['prefix' => "v1", 'middleware' => ['force_json_response', 'localiz
     Route::post('me', [\App\Http\Controllers\API\V1\ClientController::class, 'me'])
         ->middleware(['auth:sanctum']);
 
+    Route::post('fcm-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+        ->middleware(['auth:sanctum']);
+    Route::post('firebase-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+        ->middleware(['auth:sanctum']);
+
     Route::group(['prefix' => 'client', 'middleware' => ['auth:sanctum']], function () {
         Route::get('subscription', [\App\Http\Controllers\API\V1\ClientSubscriptionController::class, 'show']);
         Route::get('plans', [\App\Http\Controllers\API\V1\ClientSubscriptionController::class, 'plans']);
