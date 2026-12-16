@@ -2,10 +2,14 @@
 
 namespace App\Exceptions;
 
+use App\Http\Controllers\PanelLoginController;
 use App\Traits\HttpResponses;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Pipeline\Pipeline;
 use Illuminate\Session\TokenMismatchException;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -41,11 +45,47 @@ class Handler extends ExceptionHandler
             }
         }
 
+        if ($e instanceof MethodNotAllowedHttpException && $this->isNativePanelLoginPost($request)) {
+            return $this->handleNativePanelLoginPost($request);
+        }
+
         if ($e instanceof TokenMismatchException && $this->shouldRedirectExpiredSessionToLogin($request)) {
             return redirect()->guest($this->resolveLoginUrl());
         }
 
         return parent::render($request, $e);
+    }
+
+    protected function isNativePanelLoginPost($request): bool
+    {
+        if (! $request->isMethod('POST') || $request->is('api/*') || $request->is('livewire/*')) {
+            return false;
+        }
+
+        $path = trim((string) $request->path(), '/');
+        $routeName = (string) ($request->route()?->getName() ?? '');
+
+        return $path === 'login' || $routeName === 'login';
+    }
+
+    protected function handleNativePanelLoginPost($request)
+    {
+        try {
+            return app(Pipeline::class)
+                ->send($request)
+                ->through([
+                    \App\Http\Middleware\EncryptCookies::class,
+                    \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+                    \Illuminate\Session\Middleware\StartSession::class,
+                    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+                    \App\Http\Middleware\VerifyCsrfToken::class,
+                ])
+                ->then(fn ($request) => app(PanelLoginController::class)->store($request));
+        } catch (TokenMismatchException) {
+            return redirect()->guest($this->resolveLoginUrl());
+        } catch (HttpResponseException $exception) {
+            return $exception->getResponse();
+        }
     }
 
     protected function shouldRedirectExpiredSessionToLogin($request): bool

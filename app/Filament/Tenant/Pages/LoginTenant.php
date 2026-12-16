@@ -3,8 +3,8 @@
 namespace App\Filament\Tenant\Pages;
 
 use App\Models\TenantUser;
-use App\Models\User;
 use App\Rules\InternationalPhoneRule;
+use App\Services\PanelLoginService;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use DanHarrin\LivewireRateLimiting\WithRateLimiting;
 use Filament\Actions\Action;
@@ -16,13 +16,11 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\View;
 use Filament\Forms\Form;
 use Filament\Http\Responses\Auth\Contracts\LoginResponse;
-use Filament\Models\Contracts\FilamentUser;
 use Filament\Notifications\Notification;
 use Filament\Pages\Concerns\InteractsWithFormActions;
 use Filament\Pages\SimplePage;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 
@@ -93,62 +91,31 @@ class LoginTenant extends SimplePage
         }
 
         $data = $this->form->getState();
+        $service = PanelLoginService::instance();
 
-        //custom
-
-        $identifier = trim((string) $data['email_or_phone']);
-        $user = User::findForLoginIdentifier($identifier, ['roles', 'tenants']);
-
-        if (!$user)
-            $this->throwFailureValidationException();
-
-        if ($user->roles->isEmpty())
-            $this->throwCustomFailureValidationException("This account does not have any role configuration, please contact your administrator");
-
-
-        if ($user and Hash::check($data['password'], $user->password)) {
-            if (!$user->active) {
-                $this->throwCustomFailureValidationException("Account inactive, please contact support.");
-            }
-
-//            if(!$user->email_verified_at)
-//            {
-//                $this->throwCustomFailureValidationException("Please verify your account from the email that we sent you. or contact support.");
-//            }
-
-            if (!$user->hasRole(User::ROLE_CLIENT) and $user->tenants->isEmpty()) {
+        try {
+            $service->login(
+                trim((string) $data['email_or_phone']),
+                (string) $data['password'],
+                (bool) ($data['remember'] ?? false),
+            );
+        } catch (\InvalidArgumentException $exception) {
+            if ($exception->getMessage() === PanelLoginService::ERROR_NO_TENANTS) {
                 Notification::make()
-                    ->title("Information")
-                    ->body("You don`t have access to any activities, please contact your administrator.")
+                    ->title('Information')
+                    ->body($service->errorMessage(PanelLoginService::ERROR_NO_TENANTS))
                     ->warning()
                     ->seconds(10)
                     ->send();
+
                 return null;
             }
 
-        }
-        if (!Filament::auth()->attempt($user->loginCredentialsForIdentifier($identifier, $data['password']), $data['remember'] ?? false)) {
-            $this->throwFailureValidationException();
-        }
+            if ($exception->getMessage() === PanelLoginService::ERROR_FAILED) {
+                $this->throwFailureValidationException();
+            }
 
-        $user = Filament::auth()->user();
-
-        if (
-            ($user instanceof FilamentUser) &&
-            (!$user->canAccessPanel(Filament::getCurrentPanel()))
-        ) {
-            Filament::auth()->logout();
-
-            $this->throwFailureValidationException();
-        }
-
-        session()->regenerate();
-
-        $intended = session('url.intended');
-        $intendedPath = is_string($intended) ? trim((string) (parse_url($intended, PHP_URL_PATH) ?: ''), '/') : '';
-
-        if (in_array($intendedPath, ['login', 'auth/login'], true) || str_ends_with($intendedPath, '/login')) {
-            session()->forget('url.intended');
+            $this->throwCustomFailureValidationException($service->errorMessage($exception->getMessage()));
         }
 
         return app(LoginResponse::class);
@@ -200,7 +167,11 @@ class LoginTenant extends SimplePage
             ->required()
             ->autocomplete('username')
             ->autofocus()
-            ->extraInputAttributes(['tabindex' => 1, 'class' => 'tenant-login-input']);
+            ->extraInputAttributes([
+                'tabindex' => 1,
+                'class' => 'tenant-login-input',
+                'name' => 'email_or_phone',
+            ]);
     }
 
     protected function getPasswordFormComponent(): Component
@@ -211,14 +182,19 @@ class LoginTenant extends SimplePage
             ->revealable()
             ->autocomplete('current-password')
             ->required()
-            ->extraInputAttributes(['tabindex' => 2, 'class' => 'tenant-login-input']);
+            ->extraInputAttributes([
+                'tabindex' => 2,
+                'class' => 'tenant-login-input',
+                'name' => 'password',
+            ]);
     }
 
     protected function getRememberFormComponent(): Component
     {
         return Checkbox::make('remember')
             ->label(__('filament-panels::pages/auth/login.form.remember.label'))
-            ->extraAttributes(['class' => 'tenant-login-remember']);
+            ->extraAttributes(['class' => 'tenant-login-remember'])
+            ->extraInputAttributes(['name' => 'remember']);
     }
 
     public function getTitle(): string|Htmlable

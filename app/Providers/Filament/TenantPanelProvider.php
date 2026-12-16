@@ -11,6 +11,7 @@ use App\Filament\Tenant\Pages\LoginTenant;
 use App\Filament\Tenant\Pages\RegisterTenant;
 use App\Filament\Tenant\Pages\TenantUserProfile;
 use App\Http\Controllers\HyperPayCheckoutController;
+use App\Http\Controllers\PanelLoginController;
 use App\Http\Middleware\ApplyTenantScopes;
 use App\Http\Middleware\FilamentPanelsUserSettings;
 use App\Models\Tenant;
@@ -69,6 +70,9 @@ class TenantPanelProvider extends PanelProvider
             ->routes(function (Panel $panel): void {
                 ChooseRegistrationPlan::routes($panel);
                 CompleteRegistrationPayment::routes($panel);
+
+                Route::post('/login', [PanelLoginController::class, 'store'])
+                    ->name('auth.login.store');
 
                 Route::middleware([Authenticate::class])->group(function (): void {
                     Route::get('/subscription/pay/{uid}', [HyperPayCheckoutController::class, 'show'])

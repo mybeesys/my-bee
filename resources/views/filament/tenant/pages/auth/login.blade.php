@@ -85,7 +85,13 @@
 
                 {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, scopes: $this->getRenderHookScopes()) }}
 
-                <x-filament-panels::form id="form" wire:submit.prevent="authenticate" class="tenant-login-form">
+                <x-filament-panels::form
+                    id="form"
+                    method="post"
+                    action="{{ url('/login') }}"
+                    wire:submit.prevent="authenticate"
+                    class="tenant-login-form"
+                >
                     {{ $this->form }}
 
                     <x-filament-panels::form.actions

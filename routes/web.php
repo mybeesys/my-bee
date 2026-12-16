@@ -81,6 +81,9 @@ Route::match(['get', 'head', 'post'], '/auth/login', function () {
     return redirect()->guest(panel_login_url(), 303);
 })->name('login');
 
+Route::post('/login', [\App\Http\Controllers\PanelLoginController::class, 'store'])
+    ->name('login.store');
+
 Route::get('/einvoice/{uid}', [\App\Http\Controllers\PublicInvoiceController::class, 'show'])
     ->name('public.invoice.show');
 
