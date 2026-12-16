@@ -76,7 +76,17 @@ class AppServiceProvider extends ServiceProvider
         $this->configSpatieBackupPluginPermissions();
 
         Page::$reportValidationErrorUsing = function (ValidationException $exception) {
-            fns()->sendWarning($exception->getMessage());
+            $path = trim((string) request()?->path(), '/');
+
+            if (str_ends_with($path, 'login') || request()?->is('livewire/*')) {
+                return;
+            }
+
+            try {
+                fns()->sendWarning($exception->getMessage());
+            } catch (\Throwable) {
+                //
+            }
         };
 
         LanguageSwitch::configureUsing(function (LanguageSwitch $switch) {
@@ -215,8 +225,9 @@ class AppServiceProvider extends ServiceProvider
 
         if (! is_file($logFile)) {
             @touch($logFile);
-            @chmod($logFile, 0664);
         }
+
+        @chmod($logFile, 0666);
 
         if (! is_writable($logDir) || (is_file($logFile) && ! is_writable($logFile))) {
             config(['logging.default' => 'errorlog']);
