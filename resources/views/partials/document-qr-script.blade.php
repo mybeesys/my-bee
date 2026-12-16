@@ -1,5 +1,5 @@
 @if($qrPayload ?? null)
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+    <script src="{{ asset('js/qrcode-generator.min.js') }}"></script>
     <script>
         window.__documentQrPayloads = window.__documentQrPayloads || {};
         window.__documentQrPayloads[@json($qrImageId ?? 'document-qr-image')] = @json($qrPayload);
@@ -12,21 +12,19 @@
                 return;
             }
 
-            image.dataset.qrFallbackApplied = '1';
-
-            if (typeof QRCode === 'undefined') {
+            if (typeof qrcode !== 'function') {
                 return;
             }
 
-            QRCode.toDataURL(payload, {
-                width: 240,
-                margin: 1,
-                errorCorrectionLevel: 'M',
-            }, function (error, url) {
-                if (!error && url) {
-                    image.src = url;
-                }
-            });
+            try {
+                const qr = qrcode(0, 'M');
+                qr.addData(payload);
+                qr.make();
+                image.dataset.qrFallbackApplied = '1';
+                image.src = qr.createDataURL(4, 4);
+            } catch (error) {
+                image.dataset.qrFallbackApplied = '1';
+            }
         };
 
         document.addEventListener('DOMContentLoaded', function () {

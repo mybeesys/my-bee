@@ -39,13 +39,22 @@ class InvoicePublicViewService
             ? route('public.invoice.show', ['uid' => $invoice->uid])
             : null;
 
-        $qr = $qrService->buildInvoiceQr(
-            $invoice,
-            $invoice->tenant,
-            $companyName,
-            $settings,
-            $documentUrl,
-        );
+        try {
+            $qr = $qrService->buildInvoiceQr(
+                $invoice,
+                $invoice->tenant,
+                $companyName,
+                $settings,
+                $documentUrl,
+            );
+        } catch (\Throwable) {
+            $qr = [
+                'qrPayload' => $documentUrl,
+                'qrDataUri' => null,
+                'qrKind' => \App\Services\InvoiceZatcaQrService::KIND_DOCUMENT,
+                'trn' => $qrService->resolveSellerTrn($invoice->tenant, $settings),
+            ];
+        }
 
         return [
             'party' => $this->partyDetails($invoice),

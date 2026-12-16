@@ -116,9 +116,15 @@ class InvoiceZatcaQrService
             $kind = self::KIND_DOCUMENT;
         }
 
+        try {
+            $qrDataUri = $this->normalizeDataUri($this->qrDataUriFromPayload($payload));
+        } catch (Throwable) {
+            $qrDataUri = null;
+        }
+
         return [
             'qrPayload' => $payload,
-            'qrDataUri' => $this->normalizeDataUri($this->qrDataUriFromPayload($payload)),
+            'qrDataUri' => $qrDataUri,
             'qrKind' => $kind,
             'trn' => $trn,
         ];
@@ -175,9 +181,15 @@ class InvoiceZatcaQrService
             $kind = self::KIND_DOCUMENT;
         }
 
+        try {
+            $qrDataUri = $this->normalizeDataUri($this->qrDataUriFromPayload($payload));
+        } catch (Throwable) {
+            $qrDataUri = null;
+        }
+
         return [
             'qrPayload' => $payload,
-            'qrDataUri' => $this->normalizeDataUri($this->qrDataUriFromPayload($payload)),
+            'qrDataUri' => $qrDataUri,
             'qrKind' => $kind,
         ];
     }
@@ -200,7 +212,11 @@ class InvoiceZatcaQrService
 
     public function qrDataUriFromPayload(?string $payload): ?string
     {
-        $binary = $this->qrBinaryFromPayload($payload);
+        try {
+            $binary = $this->qrBinaryFromPayload($payload);
+        } catch (Throwable) {
+            return null;
+        }
 
         if ($binary === null) {
             return null;
@@ -218,13 +234,25 @@ class InvoiceZatcaQrService
             return null;
         }
 
-        $attempts = [];
-
-        if (extension_loaded('gd') && class_exists(QRGdImagePNG::class)) {
-            $attempts[] = $this->pngOptions();
+        if (
+            ! class_exists(QRCode::class)
+            || ! class_exists(QROptions::class)
+            || ! class_exists(QRMarkupSVG::class)
+        ) {
+            return null;
         }
 
-        $attempts[] = $this->svgOptions();
+        $attempts = [];
+
+        try {
+            if (extension_loaded('gd') && class_exists(QRGdImagePNG::class)) {
+                $attempts[] = $this->pngOptions();
+            }
+
+            $attempts[] = $this->svgOptions();
+        } catch (Throwable) {
+            return null;
+        }
 
         foreach ($attempts as $options) {
             try {
@@ -325,7 +353,10 @@ class InvoiceZatcaQrService
         return 'data:image/png;base64,' . $uri;
     }
 
-    protected function pngOptions(): QROptions
+    /**
+     * @return QROptions
+     */
+    protected function pngOptions()
     {
         return new QROptions([
             'outputInterface' => QRGdImagePNG::class,
@@ -337,7 +368,10 @@ class InvoiceZatcaQrService
         ]);
     }
 
-    protected function svgOptions(): QROptions
+    /**
+     * @return QROptions
+     */
+    protected function svgOptions()
     {
         return new QROptions([
             'outputInterface' => QRMarkupSVG::class,
