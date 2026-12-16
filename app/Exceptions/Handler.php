@@ -38,8 +38,17 @@ class Handler extends ExceptionHandler
 
     public function render($request, Throwable $e)
     {
-        if ($request->wantsJson()) {
-            parent::report($e);
+        if ($this->isLivewireRequest($request)) {
+            return parent::render($request, $e);
+        }
+
+        if ($request->is('api/*') && $request->expectsJson()) {
+            try {
+                parent::report($e);
+            } catch (Throwable) {
+                //
+            }
+
             if ($e->getCode() !== 400) {
                 return $this->error($e)->respond();
             }
@@ -54,6 +63,13 @@ class Handler extends ExceptionHandler
         }
 
         return parent::render($request, $e);
+    }
+
+    protected function isLivewireRequest($request): bool
+    {
+        return $request->hasHeader('X-Livewire')
+            || $request->is('livewire/*')
+            || is_array($request->input('components'));
     }
 
     protected function isNativePanelLoginPost($request): bool

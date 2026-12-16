@@ -16,13 +16,13 @@ function isLivewireFileUploadRequest(uri) {
     return typeof uri === 'string' && uri.includes('livewire/upload-file')
 }
 
+function isLoginLivewireRequest(uri) {
+    return typeof uri === 'string' && uri.includes('/livewire/update')
+}
+
 document.addEventListener('livewire:init', () => {
     Livewire.hook('request', ({ uri, fail }) => {
         fail(({ status, preventDefault }) => {
-            if (isLivewireFileUploadRequest(uri)) {
-                return
-            }
-
             if (status === 419 || status === 401) {
                 preventDefault?.()
                 redirectToLogin()
@@ -30,26 +30,46 @@ document.addEventListener('livewire:init', () => {
                 return
             }
 
-            if (status >= 500) {
-                if (typeof FilamentNotification !== 'undefined') {
-                    new FilamentNotification()
-                        .title('Upload failed')
-                        .body('Could not save the file. Check storage permissions on the server.')
-                        .danger()
-                        .persistent()
-                        .send()
-                }
+            if (typeof FilamentNotification === 'undefined') {
+                return
+            }
+
+            if (isLivewireFileUploadRequest(uri) && status >= 500) {
+                new FilamentNotification()
+                    .title('Upload failed')
+                    .body('Could not save the file. Check storage permissions on the server.')
+                    .danger()
+                    .persistent()
+                    .send()
 
                 return
             }
 
-            if (typeof FilamentNotification !== 'undefined') {
+            if (isLoginLivewireRequest(uri) && status >= 500) {
                 new FilamentNotification()
-                    .title('Something went wrong!')
+                    .title('تعذر تسجيل الدخول')
+                    .body('تعذر إكمال الطلب. حاول مرة أخرى.')
+                    .danger()
+                    .send()
+
+                return
+            }
+
+            if (status >= 500) {
+                new FilamentNotification()
+                    .title('حدث خطأ في الخادم')
                     .danger()
                     .persistent()
                     .send()
+
+                return
             }
+
+            new FilamentNotification()
+                .title('Something went wrong!')
+                .danger()
+                .persistent()
+                .send()
 
             preventDefault?.()
         })

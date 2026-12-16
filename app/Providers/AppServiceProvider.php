@@ -60,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Number::useLocale('en');
+        $this->ensureLoggingDoesNotCrash();
 
         FilamentAsset::register([
             Js::make('custom-script', __DIR__ . '/../../resources/js/custom.js'),
@@ -201,6 +202,25 @@ class AppServiceProvider extends ServiceProvider
             'livewire.temporary_file_upload.disk' => env('LIVEWIRE_UPLOAD_DISK', 'local'),
             'livewire.temporary_file_upload.directory' => 'livewire-tmp',
         ]);
+    }
+
+    protected function ensureLoggingDoesNotCrash(): void
+    {
+        $logFile = storage_path('logs/laravel.log');
+        $logDir = dirname($logFile);
+
+        if (! is_dir($logDir)) {
+            @mkdir($logDir, 0775, true);
+        }
+
+        if (! is_file($logFile)) {
+            @touch($logFile);
+            @chmod($logFile, 0664);
+        }
+
+        if (! is_writable($logDir) || (is_file($logFile) && ! is_writable($logFile))) {
+            config(['logging.default' => 'errorlog']);
+        }
     }
 
     protected function ensureUploadDirectoriesExist(): void

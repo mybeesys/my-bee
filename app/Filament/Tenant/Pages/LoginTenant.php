@@ -99,6 +99,8 @@ class LoginTenant extends SimplePage
                 (string) $data['password'],
                 (bool) ($data['remember'] ?? false),
             );
+        } catch (ValidationException $exception) {
+            throw $exception;
         } catch (\InvalidArgumentException $exception) {
             if ($exception->getMessage() === PanelLoginService::ERROR_NO_TENANTS) {
                 Notification::make()
@@ -116,6 +118,13 @@ class LoginTenant extends SimplePage
             }
 
             $this->throwCustomFailureValidationException($service->errorMessage($exception->getMessage()));
+        } catch (\Throwable $exception) {
+            try {
+                report($exception);
+            } catch (\Throwable) {
+                //
+            }
+            $this->throwCustomFailureValidationException(__('filament-panels::pages/auth/login.messages.failed'));
         }
 
         return app(LoginResponse::class);
