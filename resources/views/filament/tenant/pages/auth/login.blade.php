@@ -70,6 +70,19 @@
         display: block;
         flex: none;
     }
+
+    .tenant-login-error {
+        margin-bottom: 0.85rem;
+        padding: 0.7rem 0.9rem;
+        border-radius: 0.75rem;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        font-family: Cairo, sans-serif;
+        font-size: 0.88rem;
+        font-weight: 700;
+        line-height: 1.4;
+    }
 </style>
 
 <div class="tenant-login-page" dir="{{ __('filament-panels::layout.direction') }}">
@@ -85,13 +98,20 @@
 
                 {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, scopes: $this->getRenderHookScopes()) }}
 
+                @if ($errors->any())
+                    <div class="tenant-login-error" role="alert">
+                        {{ $errors->first() }}
+                    </div>
+                @endif
+
                 <x-filament-panels::form
                     id="form"
                     method="post"
                     action="{{ url('/login') }}"
-                    wire:submit.prevent="authenticate"
+                    wire:submit="authenticate"
                     class="tenant-login-form"
                 >
+                    @csrf
                     {{ $this->form }}
 
                     <x-filament-panels::form.actions

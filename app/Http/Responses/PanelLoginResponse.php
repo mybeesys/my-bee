@@ -10,30 +10,12 @@ class PanelLoginResponse implements LoginResponseContract
 {
     public function toResponse($request): RedirectResponse|Redirector
     {
-        $this->forgetLoginIntended();
-
-        return redirect()->intended(filament_panel_home_url());
-    }
-
-    protected function forgetLoginIntended(): void
-    {
         $intended = session('url.intended');
 
-        if (! is_string($intended) || $intended === '') {
-            return;
-        }
-
-        if ($this->isLoginUrl($intended)) {
+        if (is_string($intended) && filament_url_is_login($intended)) {
             session()->forget('url.intended');
         }
-    }
 
-    protected function isLoginUrl(string $url): bool
-    {
-        $path = trim((string) (parse_url($url, PHP_URL_PATH) ?: ''), '/');
-
-        return $path === 'login'
-            || $path === 'auth/login'
-            || str_ends_with($path, '/login');
+        return redirect()->to(filament_panel_home_url());
     }
 }

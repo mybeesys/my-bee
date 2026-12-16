@@ -26,6 +26,7 @@ class PanelLoginService
 
     public function login(string $identifier, string $password, bool $remember = false, ?Request $request = null): User
     {
+        $request ??= request();
         $this->bindPanelFromRequest($request);
 
         $identifier = trim($identifier);
@@ -56,26 +57,27 @@ class PanelLoginService
             throw new InvalidArgumentException(self::ERROR_NO_TENANTS);
         }
 
-        if (! Filament::auth()->attempt($user->loginCredentialsForIdentifier($identifier, $password), $remember)) {
-            throw new InvalidArgumentException(self::ERROR_FAILED);
-        }
-
-        $authUser = Filament::auth()->user();
+        $panel = Filament::getCurrentPanel();
 
         if (
-            $authUser instanceof FilamentUser
-            && Filament::getCurrentPanel()
-            && ! $authUser->canAccessPanel(Filament::getCurrentPanel())
+            $user instanceof FilamentUser
+            && $panel
+            && ! $user->canAccessPanel($panel)
         ) {
-            Filament::auth()->logout();
-
             throw new InvalidArgumentException(self::ERROR_FAILED);
         }
 
-        session()->regenerate();
+        $guard = Filament::auth();
+        $guard->login($user, $remember);
+
+        $request->session()->regenerate();
+        $request->session()->put(
+            'password_hash_'.Filament::getAuthGuard(),
+            $user->getAuthPassword(),
+        );
         $this->forgetLoginIntended();
 
-        return $authUser;
+        return $guard->user();
     }
 
     public function bindPanelFromRequest(?Request $request = null): void
@@ -91,32 +93,42 @@ class PanelLoginService
     {
         $data = $request->input('data');
 
-        if (is_array($data) && array_key_exists('email_or_phone', $data)) {
-            return trim((string) $data['email_or_phone']);
+        if (is_array($data)) {
+            foreach (['email_or_phone', 'email'] as $key) {
+                if (! empty($data[$key])) {
+                    return trim((string) $data[$key]);
+                }
+            }
         }
 
-        return trim((string) (
-            $request->input('email_or_phone')
-            ?: $request->input('email')
-            ?: $request->input('data.email_or_phone')
-            ?: $request->input('data.email')
-            ?: ''
-        ));
+        foreach (['email_or_phone', 'email', 'data.email_or_phone', 'data.email'] as $key) {
+            $value = $request->input($key);
+
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return '';
     }
 
     public function passwordFromRequest(Request $request): string
     {
         $data = $request->input('data');
 
-        if (is_array($data) && array_key_exists('password', $data)) {
-            return (string) $data['password'];
+        if (is_array($data) && isset($data['password']) && is_string($data['password']) && $data['password'] !== '') {
+            return $data['password'];
         }
 
-        return (string) (
-            $request->input('password')
-            ?: $request->input('data.password')
-            ?: ''
-        );
+        foreach (['password', 'data.password'] as $key) {
+            $value = $request->input($key);
+
+            if (is_string($value) && $value !== '') {
+                return $value;
+            }
+        }
+
+        return '';
     }
 
     public function rememberFromRequest(Request $request): bool
@@ -144,13 +156,7 @@ class PanelLoginService
     {
         $intended = session('url.intended');
 
-        if (! is_string($intended) || $intended === '') {
-            return;
-        }
-
-        $path = trim((string) (parse_url($intended, PHP_URL_PATH) ?: ''), '/');
-
-        if (in_array($path, ['login', 'auth/login'], true) || str_ends_with($path, '/login')) {
+        if (! is_string($intended) || filament_url_is_login($intended)) {
             session()->forget('url.intended');
         }
     }

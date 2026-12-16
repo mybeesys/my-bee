@@ -33,7 +33,12 @@ class Deploy extends Command
 
 //        self::artisan('migrate:fresh --seed');
 
-        self::artisan('filament:assets');
+        try {
+            self::artisan('filament:assets');
+        } catch (\Throwable $exception) {
+            $this->error('filament:assets skipped: '.$exception->getMessage());
+        }
+
         self::artisan('filament:cache-components');
         self::artisan('icons:cache');
         self::artisan('optimize');

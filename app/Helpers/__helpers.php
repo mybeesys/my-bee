@@ -1142,15 +1142,46 @@ if (! function_exists('tenant_panel_login_url')) {
     }
 }
 
+if (! function_exists('filament_url_is_login')) {
+    function filament_url_is_login(?string $url): bool
+    {
+        if (! is_string($url) || $url === '') {
+            return true;
+        }
+
+        $path = trim((string) (parse_url($url, PHP_URL_PATH) ?: ''), '/');
+
+        return $path === 'login'
+            || $path === 'auth/login'
+            || str_ends_with($path, '/login');
+    }
+}
+
 if (! function_exists('filament_panel_home_url')) {
     function filament_panel_home_url(): string
     {
+        $request = request();
+        $scheme = $request?->getScheme() ?: 'https';
+        $fallbackHost = filament_panel_host('tenant');
+
         try {
             $panel = \Filament\Facades\Filament::getCurrentPanel()
                 ?? \Filament\Facades\Filament::getPanel('tenant');
 
+            $host = $panel->getId() === 'admin'
+                ? filament_panel_host('admin')
+                : $fallbackHost;
+
             if ($panel->getId() === 'admin') {
-                return $panel->getUrl();
+                try {
+                    $url = $panel->getUrl();
+                    if (filled($url) && ! filament_url_is_login($url)) {
+                        return $url;
+                    }
+                } catch (\Throwable) {
+                }
+
+                return $scheme.'://'.$host;
             }
 
             $user = \Filament\Facades\Filament::auth()->user();
@@ -1158,16 +1189,40 @@ if (! function_exists('filament_panel_home_url')) {
             $tenant = \Filament\Facades\Filament::getTenant() ?? $user?->tenants?->first();
 
             if ($tenant) {
-                return $panel->getUrl($tenant);
+                try {
+                    $url = $panel->getUrl($tenant);
+                    if (filled($url) && ! filament_url_is_login($url)) {
+                        return $url;
+                    }
+                } catch (\Throwable) {
+                }
+
+                $slug = $tenant->slug ?? $tenant->getKey();
+
+                return $scheme.'://'.$host.'/'.$slug;
             }
 
             if ($panel->hasTenantRegistration()) {
-                return \App\Filament\Tenant\Pages\RegisterTenant::getUrl(panel: 'tenant');
+                try {
+                    $url = \App\Filament\Tenant\Pages\RegisterTenant::getUrl(panel: 'tenant');
+                    if (filled($url) && ! filament_url_is_login($url)) {
+                        return $url;
+                    }
+                } catch (\Throwable) {
+                }
             }
 
-            return $panel->getUrl();
+            try {
+                $url = $panel->getUrl();
+                if (filled($url) && ! filament_url_is_login($url)) {
+                    return $url;
+                }
+            } catch (\Throwable) {
+            }
+
+            return $scheme.'://'.$host;
         } catch (\Throwable) {
-            return panel_login_url();
+            return $scheme.'://'.$fallbackHost;
         }
     }
 }

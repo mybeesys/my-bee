@@ -11,10 +11,6 @@ class PanelLoginController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
-        if ($request->hasHeader('X-Livewire') || is_array($request->input('components'))) {
-            return redirect()->to(panel_login_url(), 303);
-        }
-
         $service = PanelLoginService::instance();
 
         try {
@@ -25,14 +21,17 @@ class PanelLoginController extends Controller
                 $request,
             );
         } catch (InvalidArgumentException $exception) {
+            $message = $service->errorMessage($exception->getMessage());
+
             return redirect()
-                ->to(panel_login_url())
-                ->withInput($request->only('email_or_phone'))
+                ->to(panel_login_url(), 303)
+                ->withInput($request->only(['email_or_phone', 'email']))
                 ->withErrors([
-                    'email_or_phone' => $service->errorMessage($exception->getMessage()),
+                    'data.email_or_phone' => $message,
+                    'email_or_phone' => $message,
                 ]);
         }
 
-        return redirect()->intended(filament_panel_home_url());
+        return redirect()->to(filament_panel_home_url(), 303);
     }
 }

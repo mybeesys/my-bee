@@ -90,13 +90,17 @@ class Handler extends ExceptionHandler
 
     protected function shouldRedirectExpiredSessionToLogin($request): bool
     {
-        if ($request->is('api/*')) {
+        if ($request->is('api/*') || $request->is('livewire/*')) {
             return false;
         }
 
-        $routeName = $request->route()?->getName() ?? '';
+        $routeName = (string) ($request->route()?->getName() ?? '');
+        $path = trim((string) $request->path(), '/');
 
-        return str_starts_with($routeName, 'filament.');
+        return str_starts_with($routeName, 'filament.')
+            || $path === 'login'
+            || $routeName === 'login'
+            || $routeName === 'login.store';
     }
 
     protected function resolveLoginUrl(): string
