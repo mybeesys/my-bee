@@ -1010,16 +1010,33 @@ if (!function_exists('arabic_for_pdf')) {
 if (!function_exists('get_tenant')) {
     function get_tenant(): ?Tenant
     {
-        if(\Filament\Facades\Filament::getTenant() != null)
+        static $headerTenant = null;
+        static $headerResolved = false;
+
+        $request = request();
+        $isApi = $request && $request->is('api/*');
+
+        // Store API calls have no Filament tenant. Resolving the panel here
+        // boots every admin resource on a public catalog request.
+        if (! $isApi && \Filament\Facades\Filament::getTenant() != null) {
             return \Filament\Facades\Filament::getTenant();
+        }
 
-        if(request()->header('Tenant-Id'))
-            return Tenant::findOrFail(request()->header('Tenant-Id'));
+        if ($headerResolved) {
+            return $headerTenant;
+        }
 
-        if(request()->header('Store-Slug'))
-            return Tenant::firstWhere('slug', request()->header('Store-Slug'));
+        $headerResolved = true;
 
-        return null;
+        if ($request?->header('Tenant-Id')) {
+            return $headerTenant = Tenant::findOrFail($request->header('Tenant-Id'));
+        }
+
+        if ($request?->header('Store-Slug')) {
+            return $headerTenant = Tenant::firstWhere('slug', $request->header('Store-Slug'));
+        }
+
+        return $headerTenant;
     }
 }
 

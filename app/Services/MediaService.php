@@ -14,11 +14,15 @@ class MediaService
         return \Storage::disk('public')->url($dir . "/" . basename($image ?? ""));
     }
 
-    public static function mediaUrls(Collection $media, $firstOnly = false)
+    public static function mediaUrls(Collection $media, $firstOnly = false, bool $verifyExists = true)
     {
-        $media = $media->filter(function ($item) {
+        $media = $media->filter(function ($item) use ($verifyExists) {
             if (! $item) {
                 return false;
+            }
+
+            if (! $verifyExists) {
+                return true;
             }
 
             try {

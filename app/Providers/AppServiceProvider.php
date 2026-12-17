@@ -51,13 +51,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if ($locale = session('locale')) {
-            $supported = config('system.supported_languages', ['ar', 'en']);
-
-            if (in_array($locale, $supported, true)) {
-                app()->setLocale($locale);
-            }
-        }
+        $this->applySessionLocale();
 
         Number::useLocale('en');
         $this->ensureLoggingDoesNotCrash();
@@ -135,6 +129,28 @@ class AppServiceProvider extends ServiceProvider
             'app.filament.tenant.pages.choose-registration-plan',
             \App\Filament\Tenant\Pages\ChooseRegistrationPlan::class,
         );
+    }
+
+    protected function applySessionLocale(): void
+    {
+        if ($this->app->runningInConsole()) {
+            return;
+        }
+
+        $request = request();
+
+        // API clients send Accept-Language and must stay stateless.
+        // Opening a session here created a new session file on every store hit.
+        if (! $request || $request->is('api/*')) {
+            return;
+        }
+
+        $locale = session('locale');
+        $supported = config('system.supported_languages', ['ar', 'en']);
+
+        if ($locale && in_array($locale, $supported, true)) {
+            app()->setLocale($locale);
+        }
     }
 
     protected function configPublicPath(): void
@@ -227,7 +243,9 @@ class AppServiceProvider extends ServiceProvider
             @touch($logFile);
         }
 
-        @chmod($logFile, 0666);
+        if (is_file($logFile) && ! is_writable($logFile)) {
+            @chmod($logFile, 0666);
+        }
 
         if (! is_writable($logDir) || (is_file($logFile) && ! is_writable($logFile))) {
             config(['logging.default' => 'errorlog']);

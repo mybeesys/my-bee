@@ -30,24 +30,27 @@ class StoreProductResource extends BaseResource
         $inStock = null;
         $inCart = null;
 
+        $decimals = $this->moneyDecimals();
+
         if ($this->type == Product::$TYPE_BASIC) {
             $hasDiscount = $pricingService->hasDiscount($this->resource);
-            $originalPrice = number_format($pricingService->getOriginalPrice($this->resource), currency_decimals(), '.', '');
-            $price = number_format($pricingService->getRetailPrice($this->resource), currency_decimals(), '.', '');
-            $qty = StockService::instance()->getAvailableStock($this->resource);
+            $originalPrice = number_format($pricingService->getOriginalPrice($this->resource), $decimals, '.', '');
+            $price = number_format($pricingService->getRetailPrice($this->resource), $decimals, '.', '');
             $inCart = $this->itemInCart($this->resource, null);
-            $inStock = $qty > 0;
 
             $tenant = get_tenant();
 
-            if (!$tenant->store_enable_stock_tracking) {
+            if (! $tenant?->store_enable_stock_tracking) {
                 $inStock = true;
                 $qty = 100;
+            } else {
+                $qty = StockService::instance()->getAvailableStock($this->resource);
+                $inStock = $qty > 0;
             }
         }
 
         if ($this->type == Product::$TYPE_VARIANTS) {
-            $price = $pricingService->getProductVariantsPriceRange($this->resource);
+            $price = $this->currentVariantPriceRange($decimals);
         }
 
         if ($hasDiscount and is_number($originalPrice) and is_number($price)) {
@@ -57,7 +60,7 @@ class StoreProductResource extends BaseResource
         return [
             'id' => $this->id,
             'type' => $this->type,
-            'images' => MediaService::mediaUrls($this->getMedia('images')),
+            'images' => MediaService::mediaUrls($this->getMedia('images'), false, false),
             'variantsImages' => $this->getVariantsImages($this->resource),
             'updateVariantImageEverySeconds' => 3,
             'name' => $this->name,
@@ -65,7 +68,7 @@ class StoreProductResource extends BaseResource
             'categoryId' => $this->category_id,
             'description' => $this->description,
             'calories' => $this->calories,
-            'currency' => main_currency_iso_code(),
+            'currency' => $this->currencyCode(),
             'tax' => $pricingService->getTaxAmount($this->resource, is_number($price) ? $price : 0, 1),
             'hasDiscount' => $hasDiscount,
             'discountPercent' => $discountPercent,
@@ -80,14 +83,14 @@ class StoreProductResource extends BaseResource
             // Full variant rows (price/image/option ids) so the storefront can
             // switch media + pricing instantly without waiting on get-variant-info.
             'variants' => $this->type == Product::$TYPE_VARIANTS
-                ? $this->variants->map(function ($variant) use ($pricingService) {
-                    $originalPrice = number_format($pricingService->getOriginalPrice($variant), currency_decimals(), '.', '');
-                    $retailPrice = number_format($pricingService->getRetailPrice($variant), currency_decimals(), '.', '');
+                ? $this->variants->map(function ($variant) use ($pricingService, $decimals) {
+                    $originalPrice = number_format($pricingService->getOriginalPrice($variant), $decimals, '.', '');
+                    $retailPrice = number_format($pricingService->getRetailPrice($variant), $decimals, '.', '');
 
                     return [
                         'id' => $variant->id,
                         'name' => $variant->name,
-                        'image' => MediaService::mediaUrls($variant->getMedia('images'), true),
+                        'image' => MediaService::mediaUrls($variant->getMedia('images'), true, false),
                         'originalPrice' => $originalPrice,
                         'price' => $retailPrice,
                         'hasDiscount' => $pricingService->hasDiscount($variant),
@@ -109,8 +112,15 @@ class StoreProductResource extends BaseResource
 
     protected function getCart(): array
     {
+        static $cart = null;
+
+        if ($cart !== null) {
+            return $cart;
+        }
+
         $uuid = \request()->header('Store-UUID');
-        return CacheService::instance()->get("cart@$uuid", [
+
+        return $cart = CacheService::instance()->get("cart@$uuid", [
             "subTotal" => 0.0,
             "subTotalFormatted" => "0.0 SAR",
             'tax' => 0,
@@ -119,11 +129,49 @@ class StoreProductResource extends BaseResource
         ]);
     }
 
+    protected function moneyDecimals(): int
+    {
+        static $decimals = null;
+
+        if ($decimals === null) {
+            $decimals = currency_decimals();
+        }
+
+        return $decimals;
+    }
+
+    protected function currencyCode(): ?string
+    {
+        static $currency = false;
+
+        if ($currency === false) {
+            $currency = main_currency_iso_code();
+        }
+
+        return $currency;
+    }
+
+    protected function currentVariantPriceRange(int $decimals): string
+    {
+        $prices = $this->variants
+            ->map(fn ($variant) => $variant->lastPrice?->price)
+            ->filter(fn ($price) => is_numeric($price));
+
+        if ($prices->isEmpty()) {
+            return '-';
+        }
+
+        $min = number_format((float) $prices->min(), $decimals, '.', ',');
+        $max = number_format((float) $prices->max(), $decimals, '.', ',');
+
+        return $min.' - '.$max;
+    }
+
     protected function getVariantsImages(Product $product): array
     {
         $urls = [];
         foreach ($product->variants as $variant) {
-            $urls = array_merge($urls, MediaService::mediaUrls($variant->getMedia('images')));
+            $urls = array_merge($urls, MediaService::mediaUrls($variant->getMedia('images'), false, false));
         }
         return $urls;
     }

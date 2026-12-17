@@ -76,7 +76,7 @@ class StoreController extends BaseController
         $data = [
             'name' => $tenant->name,
             'slug' => $tenant->slug,
-            'logo' => MediaService::mediaUrls($tenant->getMedia('logos'), true),
+            'logo' => MediaService::mediaUrls($tenant->getMedia('logos'), true, false),
             'cover' => $tenant->cover,
             'heroTitle' => $tenant->store_title ?? "My bee- ماي بي",
             'bio' => $tenant->store_bio ?? "",
@@ -108,7 +108,17 @@ class StoreController extends BaseController
     {
         $store_slug = $request->header('Store-Slug');
         $categories_ids = $request->categories_ids;
-        $query = Category::query()->with(['tenant', 'products.variantOptions.library', 'products.extras.extra']);
+        $skipProducts = in_array('products', $this->hiddenResponseFields(), true);
+        $query = Category::query();
+
+        if ($skipProducts) {
+            $query->withCount('products');
+        } else {
+            $query->with($this->catalogProductRelations(
+                'products.',
+                $this->storeTracksStock($store_slug),
+            ));
+        }
 
         $query->whereHas('tenant', function (Builder $q) use ($store_slug) {
             $q->where('slug', $store_slug);
@@ -131,15 +141,10 @@ class StoreController extends BaseController
         $store_slug = $request->header('Store-Slug');
 
         $categories_ids = $request->categories_ids;
-        $query = Product::query()->with([
-            'tenant',
-            'category',
-            'media',
-            'extras.extra',
-            'variantOptions.library',
-            'variants.media',
-            'variants.lastPrice',
-        ]);
+        $query = Product::query()->with(array_merge(
+            ['category'],
+            $this->catalogProductRelations('', $this->storeTracksStock($store_slug)),
+        ));
 
         $query->whereHas('tenant', function (Builder $q) use ($store_slug) {
             $q->where('slug', $store_slug);
@@ -929,6 +934,62 @@ class StoreController extends BaseController
             ->where('tenant_id', $this->storeTenantId())
             ->where('code', trim((string) $code))
             ->first();
+    }
+
+    /**
+     * Relations StoreProductResource reads while building one catalog row.
+     *
+     * @return array<int, string>
+     */
+    protected function catalogProductRelations(string $prefix = '', bool $withStocks = false): array
+    {
+        $relations = [
+            'media',
+            'taxProfile',
+            'lastPrice',
+            'extras.extra',
+            'variantOptions.library',
+            'variants.media',
+            'variants.lastPrice',
+        ];
+
+        if ($withStocks) {
+            $relations[] = 'stocks';
+        }
+
+        if ($prefix === '') {
+            return $relations;
+        }
+
+        return array_map(
+            fn (string $relation): string => $prefix.$relation,
+            $relations,
+        );
+    }
+
+    protected function storeTracksStock(?string $slug): bool
+    {
+        if (! $slug) {
+            return false;
+        }
+
+        return (bool) Tenant::query()
+            ->where('slug', $slug)
+            ->value('store_enable_stock_tracking');
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function hiddenResponseFields(): array
+    {
+        $hide = request()->input('hide', []);
+
+        if (is_string($hide)) {
+            $hide = array_map('trim', explode(',', $hide));
+        }
+
+        return is_array($hide) ? array_values(array_filter($hide, 'strlen')) : [];
     }
 
     protected function storeHasUsableCoupons(Tenant $tenant): bool
