@@ -59,6 +59,32 @@ class OrderNotificationService
             $user->notifyNow($databaseNotification);
             DatabaseNotificationsSent::dispatch($user);
         }
+
+        $tokens = $recipients
+            ->filter(fn (User $user) => (bool) $user->setting('enable_notifications', true))
+            ->pluck('fcm_token')
+            ->filter(fn ($token) => is_string($token) && trim($token) !== '')
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($tokens === []) {
+            return;
+        }
+
+        app(FcmService::class)->sendToTokens(
+            $tokens,
+            (string) __('fields.notification_new_order_title', ['no' => $order->no]),
+            (string) __('fields.notification_new_order_body', [
+                'customer' => $customerName,
+                'source' => $source,
+            ]),
+            [
+                'type' => 'new_order',
+                'order_id' => (string) $order->getKey(),
+                'order_no' => (string) $order->no,
+            ],
+        );
     }
 
     public static function recipientsForTenant(int $tenantId): Collection

@@ -29,6 +29,11 @@ class RegisterClientRequest extends BaseRequest
             'password' => ['required', 'confirmed', new PasswordStrengthRule(6), 'max:255'],
             'address' => ['nullable', 'max:255'],
             'gender' => ['nullable', 'in:male,female'],
+            'fcm_token' => ['nullable', 'string'],
+            'fcmToken' => ['nullable', 'string'],
+            'firebase_token' => ['nullable', 'string'],
+            'device_token' => ['nullable', 'string'],
+            'device_id' => ['nullable', 'string'],
         ];
     }
 }

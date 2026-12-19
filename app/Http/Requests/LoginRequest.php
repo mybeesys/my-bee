@@ -22,6 +22,11 @@ class LoginRequest extends BaseRequest
         return [
             'email_or_phone' => ['required'],
             'password' => ['required'],
+            'fcm_token' => ['nullable', 'string'],
+            'fcmToken' => ['nullable', 'string'],
+            'firebase_token' => ['nullable', 'string'],
+            'device_token' => ['nullable', 'string'],
+            'device_id' => ['nullable', 'string'],
         ];
     }
 

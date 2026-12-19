@@ -23,6 +23,7 @@ class UserResource extends BaseResource
             'address' => $this->address,
             'gender' => $this->gender,
             'settings' => $this->settings,
+            'hasFcmToken' => filled($this->fcm_token),
             'canCreateTenant' => $this->hasRole(User::ROLE_CLIENT),
             'canUpdateTenants' => $this->hasRole(User::ROLE_CLIENT),
             'tenants' => TenantResource::collection($this->whenLoaded('tenants')),

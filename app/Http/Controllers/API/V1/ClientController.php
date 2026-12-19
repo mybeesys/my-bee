@@ -251,19 +251,16 @@ class ClientController extends BaseController
             return;
         }
 
-        $token = $request->input('fcm_token')
-            ?? $request->input('firebase_token')
-            ?? $request->input('device_token')
-            ?? $request->input('fcmToken')
-            ?? $request->input('firebaseToken');
-
+        $token = $this->extractPushToken($request);
         $updates = [];
 
-        if (is_string($token) && trim($token) !== '') {
-            $updates['fcm_token'] = trim($token);
+        if (is_string($token) && $token !== '') {
+            $updates['fcm_token'] = $token;
         }
 
-        $deviceId = $request->input('device_id') ?? $request->input('deviceId');
+        $deviceId = $request->input('device_id')
+            ?? $request->input('deviceId')
+            ?? $request->header('Device-Id');
 
         if (is_string($deviceId) && trim($deviceId) !== '') {
             $updates['device_id'] = trim($deviceId);
@@ -272,6 +269,40 @@ class ClientController extends BaseController
         if ($updates !== []) {
             $user->forceFill($updates)->save();
         }
+    }
+
+    protected function extractPushToken(Request $request): ?string
+    {
+        $candidates = [
+            $request->input('fcm_token'),
+            $request->input('firebase_token'),
+            $request->input('device_token'),
+            $request->input('push_token'),
+            $request->input('registration_id'),
+            $request->input('fcmToken'),
+            $request->input('firebaseToken'),
+            $request->input('deviceToken'),
+            $request->input('pushToken'),
+            $request->input('data.fcm_token'),
+            $request->input('data.fcmToken'),
+            $request->header('Fcm-Token'),
+            $request->header('X-Fcm-Token'),
+            $request->header('Firebase-Token'),
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && trim($candidate) !== '') {
+                return trim($candidate);
+            }
+        }
+
+        $maybeToken = $request->input('token');
+
+        if (is_string($maybeToken) && strlen(trim($maybeToken)) >= 80) {
+            return trim($maybeToken);
+        }
+
+        return null;
     }
 
 }
