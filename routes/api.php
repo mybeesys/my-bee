@@ -35,12 +35,16 @@ Route::group(['prefix' => "v1", 'middleware' => ['force_json_response', 'localiz
     Route::post('update-tenant', [\App\Http\Controllers\API\V1\ClientController::class, 'updateTenant'])
         ->middleware(['auth:sanctum', 'ensure_tenant_id_in_header', 'ensure_user_can_access_tenant']);
 
-    Route::post('me', [\App\Http\Controllers\API\V1\ClientController::class, 'me'])
+    Route::match(['get', 'post', 'put', 'patch'], 'me', [\App\Http\Controllers\API\V1\ClientController::class, 'me'])
         ->middleware(['auth:sanctum']);
 
-    Route::post('fcm-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+    Route::match(['get', 'post', 'put', 'patch'], 'fcm-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
         ->middleware(['auth:sanctum']);
-    Route::post('firebase-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+    Route::match(['get', 'post', 'put', 'patch'], 'firebase-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+        ->middleware(['auth:sanctum']);
+    Route::match(['post', 'put', 'patch'], 'device-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+        ->middleware(['auth:sanctum']);
+    Route::match(['post', 'put', 'patch'], 'notifications/token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
         ->middleware(['auth:sanctum']);
 
     Route::group(['prefix' => 'client', 'middleware' => ['auth:sanctum']], function () {

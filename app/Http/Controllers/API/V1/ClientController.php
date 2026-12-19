@@ -15,6 +15,7 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\DevicePushTokenPersister;
 use App\Services\RoleService;
 use App\Services\TenantService;
 use Illuminate\Http\Request;
@@ -62,7 +63,7 @@ class ClientController extends BaseController
 
             Subscription::subscribe(Plan::firstWhere('price', 0), $client);
 
-            $this->persistPushToken($user, $request);
+            app(DevicePushTokenPersister::class)->persist($user, $request);
 
             $token = $user->createToken("API token of " . $user->full_name)->plainTextToken;
 
@@ -119,7 +120,7 @@ class ClientController extends BaseController
             return $this->responder(__('messages.no_tenant_access'), 403)->respond();
         }
 
-        $this->persistPushToken($user, $request);
+        app(DevicePushTokenPersister::class)->persist($user, $request);
 
         $token = $user->createToken('API token of ' . $user->full_name)->plainTextToken;
 
@@ -229,7 +230,7 @@ class ClientController extends BaseController
     public function me(Request $request)
     {
         $user = auth('sanctum')->user();
-        $this->persistPushToken($user, $request);
+        app(DevicePushTokenPersister::class)->persist($user, $request);
         $user?->loadMissing(['client.subscription.plan', 'tenants']);
 
         return $this->responder(__('messages.updated'), 200, new UserResource($user))->respond();
@@ -238,71 +239,12 @@ class ClientController extends BaseController
     public function storeFcmToken(Request $request)
     {
         $user = auth('sanctum')->user();
-        $this->persistPushToken($user, $request);
+        $saved = app(DevicePushTokenPersister::class)->persist($user, $request);
 
         return $this->responder(__('messages.updated'), 200, [
-            'saved' => filled($user?->fcm_token),
+            'saved' => $saved || filled($user?->fcm_token),
+            'hasFcmToken' => filled($user?->fresh()?->fcm_token),
         ])->respond();
-    }
-
-    protected function persistPushToken(?User $user, Request $request): void
-    {
-        if (! $user) {
-            return;
-        }
-
-        $token = $this->extractPushToken($request);
-        $updates = [];
-
-        if (is_string($token) && $token !== '') {
-            $updates['fcm_token'] = $token;
-        }
-
-        $deviceId = $request->input('device_id')
-            ?? $request->input('deviceId')
-            ?? $request->header('Device-Id');
-
-        if (is_string($deviceId) && trim($deviceId) !== '') {
-            $updates['device_id'] = trim($deviceId);
-        }
-
-        if ($updates !== []) {
-            $user->forceFill($updates)->save();
-        }
-    }
-
-    protected function extractPushToken(Request $request): ?string
-    {
-        $candidates = [
-            $request->input('fcm_token'),
-            $request->input('firebase_token'),
-            $request->input('device_token'),
-            $request->input('push_token'),
-            $request->input('registration_id'),
-            $request->input('fcmToken'),
-            $request->input('firebaseToken'),
-            $request->input('deviceToken'),
-            $request->input('pushToken'),
-            $request->input('data.fcm_token'),
-            $request->input('data.fcmToken'),
-            $request->header('Fcm-Token'),
-            $request->header('X-Fcm-Token'),
-            $request->header('Firebase-Token'),
-        ];
-
-        foreach ($candidates as $candidate) {
-            if (is_string($candidate) && trim($candidate) !== '') {
-                return trim($candidate);
-            }
-        }
-
-        $maybeToken = $request->input('token');
-
-        if (is_string($maybeToken) && strlen(trim($maybeToken)) >= 80) {
-            return trim($maybeToken);
-        }
-
-        return null;
     }
 
 }
