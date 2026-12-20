@@ -15,16 +15,31 @@ use Illuminate\Support\Facades\Route;
 */
 
 
+$clientAuthRoutes = function () {
+    Route::post('register', [\App\Http\Controllers\API\V1\ClientController::class, 'register']);
+    Route::post('login', [\App\Http\Controllers\API\V1\ClientController::class, 'login']);
+    Route::match(['get', 'post', 'put', 'patch'], 'me', [\App\Http\Controllers\API\V1\ClientController::class, 'me'])
+        ->middleware(['auth:sanctum']);
+    Route::match(['get', 'post', 'put', 'patch'], 'fcm-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+        ->middleware(['auth:sanctum']);
+    Route::match(['get', 'post', 'put', 'patch'], 'firebase-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+        ->middleware(['auth:sanctum']);
+    Route::match(['post', 'put', 'patch'], 'device-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+        ->middleware(['auth:sanctum']);
+    Route::match(['post', 'put', 'patch'], 'notifications/token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
+        ->middleware(['auth:sanctum']);
+};
+
+Route::group(['middleware' => ['force_json_response', 'localization', 'restrict_requests_by_cors']], $clientAuthRoutes);
+
 //V1
-Route::group(['prefix' => "v1", 'middleware' => ['force_json_response', 'localization', 'restrict_requests_by_cors']], function () {
+Route::group(['prefix' => "v1", 'middleware' => ['force_json_response', 'localization', 'restrict_requests_by_cors']], function () use ($clientAuthRoutes) {
+    $clientAuthRoutes();
     Route::post('delete-media-by-file-name', [\App\Http\Controllers\API\V1\StoreController::class, 'deleteMediaByFileName'])->middleware('auth:sanctum');
     Route::post('seed-customers', [App\Http\Controllers\API\V1\DevController::class, 'seedCustomers'])->middleware('auth:sanctum');
     Route::post('app-status', [App\Http\Controllers\API\V1\MobileAppStatusController::class, 'status']);
     Route::get('app-status/versions', [App\Http\Controllers\API\V1\AppVersionController::class, 'versions']);
     Route::get('app-status/versions/latest', [App\Http\Controllers\API\V1\AppVersionController::class, 'latestVersion']);
-
-    Route::post('register', [\App\Http\Controllers\API\V1\ClientController::class, 'register']);
-    Route::post('login', [\App\Http\Controllers\API\V1\ClientController::class, 'login']);
 
     Route::post('create-tenant', [\App\Http\Controllers\API\V1\ClientController::class, 'createTenant'])
         ->middleware('auth:sanctum');
@@ -34,18 +49,6 @@ Route::group(['prefix' => "v1", 'middleware' => ['force_json_response', 'localiz
 
     Route::post('update-tenant', [\App\Http\Controllers\API\V1\ClientController::class, 'updateTenant'])
         ->middleware(['auth:sanctum', 'ensure_tenant_id_in_header', 'ensure_user_can_access_tenant']);
-
-    Route::match(['get', 'post', 'put', 'patch'], 'me', [\App\Http\Controllers\API\V1\ClientController::class, 'me'])
-        ->middleware(['auth:sanctum']);
-
-    Route::match(['get', 'post', 'put', 'patch'], 'fcm-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
-        ->middleware(['auth:sanctum']);
-    Route::match(['get', 'post', 'put', 'patch'], 'firebase-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
-        ->middleware(['auth:sanctum']);
-    Route::match(['post', 'put', 'patch'], 'device-token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
-        ->middleware(['auth:sanctum']);
-    Route::match(['post', 'put', 'patch'], 'notifications/token', [\App\Http\Controllers\API\V1\ClientController::class, 'storeFcmToken'])
-        ->middleware(['auth:sanctum']);
 
     Route::group(['prefix' => 'client', 'middleware' => ['auth:sanctum']], function () {
         Route::get('subscription', [\App\Http\Controllers\API\V1\ClientSubscriptionController::class, 'show']);

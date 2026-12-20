@@ -17,6 +17,18 @@ class LoginRequest extends BaseRequest
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
+    protected function prepareForValidation(): void
+    {
+        $identifier = $this->input('email_or_phone')
+            ?? $this->input('email')
+            ?? $this->input('phone')
+            ?? $this->input('username');
+
+        if (is_string($identifier) && trim($identifier) !== '') {
+            $this->merge(['email_or_phone' => trim($identifier)]);
+        }
+    }
+
     public function rules(): array
     {
         return [
