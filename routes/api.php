@@ -123,7 +123,7 @@ Route::group(['prefix' => "v1", 'middleware' => ['force_json_response', 'localiz
             Route::get('coupons/form-options', [\App\Http\Controllers\API\V1\CouponController::class, 'formOptions']);
             Route::apiResource('coupons', \App\Http\Controllers\API\V1\CouponController::class);
             Route::post('orders/{id}/confirm-invoice', [\App\Http\Controllers\API\V1\OrderController::class, 'confirmInvoice']);
-            Route::put('orders/{id}', [\App\Http\Controllers\API\V1\OrderController::class, 'replace']);
+            Route::match(['post', 'put'], 'orders/{id}', [\App\Http\Controllers\API\V1\OrderController::class, 'save']);
             Route::patch('orders/{id}', [\App\Http\Controllers\API\V1\OrderController::class, 'update']);
             Route::apiResource('orders', \App\Http\Controllers\API\V1\OrderController::class)->except(['update']);
 

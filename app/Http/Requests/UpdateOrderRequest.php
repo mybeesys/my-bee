@@ -2,11 +2,20 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\NormalizesOrderDeliveryFee;
+
 class UpdateOrderRequest extends BaseRequest
 {
+    use NormalizesOrderDeliveryFee;
+
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeOrderDeliveryFee(fallbackToExistingOrder: true);
     }
 
     /**

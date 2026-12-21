@@ -114,6 +114,22 @@ class OrderController extends BaseController
         return $this->responder(__('messages.api.retrieved'), 200, new OrderResource($item))->respond();
     }
 
+    public function save(Request $request, string $id)
+    {
+        $statusUpdates = ['packaging', 'delivery-in-progress', 'completed', 'cancelled'];
+
+        if (
+            $request->filled('status')
+            && in_array($request->input('status'), $statusUpdates, true)
+            && ! $request->exists('details')
+            && ! $request->exists('customer_id')
+        ) {
+            return $this->update(app(UpdateOrderRequest::class), $id);
+        }
+
+        return $this->replace(app(UpdateOrderRecordRequest::class), $id);
+    }
+
     public function replace(UpdateOrderRecordRequest $request, string $id)
     {
         $record = Order::with(OrderService::eagerLoads())->findOrFail($id);
