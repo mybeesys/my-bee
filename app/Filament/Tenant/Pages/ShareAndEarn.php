@@ -38,7 +38,7 @@ class ShareAndEarn extends Page
 
     public static function shouldRegisterNavigation(): bool
     {
-        return filament()->auth()->check();
+        return true;
     }
 
     public function mount(): void

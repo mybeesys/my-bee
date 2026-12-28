@@ -46,7 +46,6 @@ class ReferralLandingController extends Controller
             'heroFeatures' => $landingPayload['heroFeatures'],
             'roles' => $landingPayload['roles'],
             'previewTabs' => $landingPayload['previewTabs'],
-            'showcaseActivities' => $landingPayload['showcaseActivities'],
             'landingPayload' => $landingPayload,
             'utmQuery' => http_build_query($referrals->utmParams($request)),
         ]);
@@ -122,35 +121,6 @@ class ReferralLandingController extends Controller
             }, $rows));
         };
 
-        $showcaseActivities = array_values(array_map(function (array $row): array {
-            $logo = $row['logo'] ?? null;
-            if (is_string($logo) && $logo !== '' && ! str_starts_with($logo, 'http')) {
-                $logo = asset(ltrim($logo, '/'));
-            }
-
-            return [
-                'key' => $row['key'] ?? null,
-                'logo' => $logo,
-                'initials' => $row['initials'] ?? mb_substr($row['name_ar'] ?? '?', 0, 1),
-                'accent' => $row['accent'] ?? '#eab308',
-                'names' => [
-                    'ar' => $row['name_ar'] ?? '',
-                    'en' => $row['name_en'] ?? '',
-                    'fr' => $row['name_fr'] ?? '',
-                ],
-                'promos' => [
-                    'ar' => $row['promo_ar'] ?? '',
-                    'en' => $row['promo_en'] ?? '',
-                    'fr' => $row['promo_fr'] ?? '',
-                ],
-                'categories' => [
-                    'ar' => $row['category_ar'] ?? '',
-                    'en' => $row['category_en'] ?? '',
-                    'fr' => $row['category_fr'] ?? '',
-                ],
-            ];
-        }, config('referrals.landing_showcase_activities', [])));
-
         return [
             'locale' => $locale,
             'locales' => self::LANDING_LOCALES,
@@ -160,7 +130,6 @@ class ReferralLandingController extends Controller
             'heroFeatures' => $heroFeatures,
             'roles' => $mapLocalized(config('referrals.roles', [])),
             'previewTabs' => $mapLocalized(config('referrals.preview_tabs', [])),
-            'showcaseActivities' => $showcaseActivities,
             'localeCookie' => config('referrals.landing_locale_cookie', 'mybee_ref_locale'),
         ];
     }

@@ -10,6 +10,7 @@ use App\Filament\Tenant\Pages\EditTenantProfile;
 use App\Filament\Tenant\Pages\LoginTenant;
 use App\Filament\Tenant\Pages\RegisterClient;
 use App\Filament\Tenant\Pages\RegisterTenant;
+use App\Filament\Tenant\Pages\ShareAndEarn;
 use App\Filament\Tenant\Pages\TenantUserProfile;
 use App\Http\Controllers\HyperPayCheckoutController;
 use App\Http\Controllers\PanelLoginController;
@@ -144,6 +145,7 @@ class TenantPanelProvider extends PanelProvider
                 Dashboard::class,
                 ChooseRegistrationPlan::class,
                 CompleteRegistrationPayment::class,
+                ShareAndEarn::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Tenant/Widgets'), for: 'App\\Filament\\Tenant\\Widgets')
             ->widgets([
@@ -154,7 +156,9 @@ class TenantPanelProvider extends PanelProvider
 
                 NavigationGroup::make()
                     ->label(fn(): string => __('fields.navigation_group_favourites'))
-                    ->collapsed(),
+                    ->icon('heroicon-o-star')
+                    ->collapsible()
+                    ->collapsed(false),
 
                 NavigationGroup::make()
                     ->label(fn(): string => __('fields.warehouses'))
