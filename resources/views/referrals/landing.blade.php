@@ -1,6 +1,7 @@
 @php
     $appName = config('app.name', 'MyBee');
     $logoUrl = system_brand_logo_url();
+    $partnerPlaceholderLogo = system_logo_icon_url() ?? $logoUrl;
     $inviterName = $inviterDisplayName ?? $link->owner_name;
     $t = fn (string $key) => __("referrals.{$key}");
 @endphp
@@ -512,8 +513,8 @@
 
         .partners-proof__viewport {
             overflow: hidden;
-            min-height: 4.35rem;
-            padding: .7rem 0;
+            min-height: 8.5rem;
+            padding: .85rem 0;
             -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
             mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
             outline: none;
@@ -558,18 +559,21 @@
         .partner-pill {
             flex: 0 0 auto;
             display: flex;
+            flex-direction: column;
             align-items: center;
-            gap: .6rem;
-            width: auto;
-            max-width: min(17rem, 78vw);
-            min-height: 3.35rem;
-            padding: .55rem .85rem .55rem .6rem;
-            border-radius: .75rem;
+            justify-content: flex-start;
+            gap: 0;
+            width: 8.35rem;
+            max-width: 8.35rem;
+            min-height: 7.35rem;
+            padding: .75rem .55rem .65rem;
+            border-radius: .85rem;
             background: var(--ticker-card);
             border: 1px solid var(--ticker-border);
             box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
             color: var(--ticker-ink);
             cursor: default;
+            text-align: center;
             transition: box-shadow .22s cubic-bezier(.22, 1, .36, 1), transform .22s cubic-bezier(.22, 1, .36, 1);
             will-change: transform;
         }
@@ -582,84 +586,99 @@
         }
 
         .partner-pill__badge {
-            width: 2.125rem;
-            height: 2.125rem;
-            border-radius: .5rem;
-            display: grid;
-            place-items: center;
-            font-size: .78rem;
-            font-weight: 700;
-            color: var(--ticker-ink);
+            width: 3.35rem;
+            height: 3.35rem;
+            margin: 0 auto .5rem;
+            border-radius: .7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             flex-shrink: 0;
             overflow: hidden;
             border: 1px solid var(--ticker-border);
-            background: #f5f4f1;
+            background: linear-gradient(180deg, #fffdf8 0%, #f5f4f1 100%);
         }
 
         .partner-pill__badge img {
             width: 100%;
             height: 100%;
             object-fit: cover;
+            display: block;
+        }
+
+        .partner-pill__badge img.is-placeholder {
+            object-fit: contain;
+            padding: .42rem;
+        }
+
+        .partner-pill__initials {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: var(--ticker-ink);
+            line-height: 1;
         }
 
         .partner-pill__copy {
             display: flex;
             flex-direction: column;
-            justify-content: center;
-            gap: .18rem;
+            align-items: center;
+            justify-content: flex-start;
+            gap: .22rem;
+            width: 100%;
             min-width: 0;
-            flex: 1 1 auto;
         }
 
         .partner-pill__name {
             font-size: .8125rem;
             font-weight: 700;
-            line-height: 1.3;
+            line-height: 1.35;
             color: var(--ticker-ink);
-            white-space: nowrap;
+            width: 100%;
+            max-width: 100%;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 12.5rem;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
         }
 
         .partner-pill__tag {
             font-size: .6875rem;
             font-weight: 500;
             color: var(--ticker-muted);
-            line-height: 1.25;
+            line-height: 1.3;
+            width: 100%;
+            max-width: 100%;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 12.5rem;
         }
 
         @media (max-width: 640px) {
             .partners-proof__viewport {
-                min-height: 3.85rem;
-                padding: .55rem 0;
+                min-height: 7.75rem;
+                padding: .65rem 0;
             }
 
             .partner-pill {
-                min-height: 3rem;
-                padding: .45rem .7rem .45rem .5rem;
-                gap: .5rem;
-                max-width: min(15rem, 85vw);
+                width: 7.35rem;
+                max-width: 7.35rem;
+                min-height: 6.85rem;
+                padding: .65rem .45rem .55rem;
             }
 
             .partner-pill__badge {
-                width: 1.9rem;
-                height: 1.9rem;
-                font-size: .72rem;
+                width: 2.85rem;
+                height: 2.85rem;
+                margin-bottom: .45rem;
             }
 
             .partner-pill__name {
                 font-size: .78rem;
-                max-width: 10.5rem;
             }
 
             .partner-pill__tag {
                 font-size: .65rem;
-                max-width: 10.5rem;
             }
 
             .partners-proof__track {
@@ -1061,10 +1080,20 @@
                                     aria-label="{{ ($item['names'][$locale] ?? '') . ($item['categories'][$locale] ?? '' ? ' — '.$item['categories'][$locale] : '') }}"
                                 >
                                     <span class="partner-pill__badge">
-                                        @if (! empty($item['logo']))
-                                            <img src="{{ $item['logo'] }}" alt="">
+                                        @if (! empty($item['logo']) && ! empty($partnerPlaceholderLogo))
+                                            <img
+                                                src="{{ $item['logo'] }}"
+                                                alt=""
+                                                data-partner-logo
+                                                class="partner-pill__logo"
+                                                onerror="this.onerror=null;this.src=@js($partnerPlaceholderLogo);this.classList.add('is-placeholder');"
+                                            >
+                                        @elseif (! empty($item['logo']))
+                                            <img src="{{ $item['logo'] }}" alt="" data-partner-logo class="partner-pill__logo">
+                                        @elseif (! empty($partnerPlaceholderLogo))
+                                            <img src="{{ $partnerPlaceholderLogo }}" alt="" class="partner-pill__logo is-placeholder" data-partner-logo-placeholder>
                                         @else
-                                            {{ $item['initials'] }}
+                                            <span class="partner-pill__initials" aria-hidden="true">{{ $item['initials'] }}</span>
                                         @endif
                                     </span>
                                     <span class="partner-pill__copy">
