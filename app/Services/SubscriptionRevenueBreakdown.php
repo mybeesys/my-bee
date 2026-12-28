@@ -62,7 +62,7 @@ class SubscriptionRevenueBreakdown
             $quote = $pricing->quote($plan, $period);
             $subtotalBeforeDiscount = (float) $quote['subtotal_ex_tax'];
             if ($subscription->platformCoupon) {
-                $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $subscription->platformCoupon);
+                $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $subscription->platformCoupon, $plan);
                 $subtotalBeforeDiscount = (float) ($quote['subtotal_before_discount'] ?? $subtotalBeforeDiscount);
                 $discountAmount = (float) ($quote['discount_amount'] ?? $discountAmount);
                 $subtotalExTax = (float) $quote['subtotal_ex_tax'];

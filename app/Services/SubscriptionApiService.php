@@ -105,8 +105,8 @@ class SubscriptionApiService
         $quote = SubscriptionPricingService::instance()->quote($plan, $period);
 
         if (filled($couponCode)) {
-            $coupon = SubscriptionCouponService::instance()->findUsable($couponCode, $client);
-            $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon);
+            $coupon = SubscriptionCouponService::instance()->findUsable($couponCode, $client, $plan);
+            $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon, $plan);
             $quote['couponCode'] = $coupon->code;
             $quote['couponId'] = $coupon->id;
         }
@@ -155,7 +155,7 @@ class SubscriptionApiService
         $coupon = null;
 
         if (filled($couponCode)) {
-            $coupon = SubscriptionCouponService::instance()->findUsable($couponCode, $client);
+            $coupon = SubscriptionCouponService::instance()->findUsable($couponCode, $client, $plan);
         }
 
         return Subscription::subscribe($plan, $client, $period, $coupon);

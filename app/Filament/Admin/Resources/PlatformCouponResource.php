@@ -3,10 +3,14 @@
 namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\PlatformCouponResource\Pages;
+use App\Models\Plan;
 use App\Models\PlatformCoupon;
+use App\Services\SubscriptionCouponService;
+use App\Services\SubscriptionPricingService;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -60,20 +64,76 @@ class PlatformCouponResource extends Resource
                         Forms\Components\Radio::make('type')
                             ->label(__('fields.subscription_coupon_type'))
                             ->options([
+                                PlatformCoupon::TYPE_PLAN_GRANT => __('fields.subscription_coupon_type_plan_grant'),
                                 PlatformCoupon::TYPE_PERCENT => __('fields.subscription_coupon_type_percent'),
                                 PlatformCoupon::TYPE_FIXED => __('fields.subscription_coupon_type_fixed'),
                             ])
-                            ->default(PlatformCoupon::TYPE_PERCENT)
+                            ->default(PlatformCoupon::TYPE_PLAN_GRANT)
                             ->required()
                             ->inline()
-                            ->live(),
+                            ->live()
+                            ->afterStateUpdated(function (Set $set, ?string $state): void {
+                                if ($state === PlatformCoupon::TYPE_PLAN_GRANT) {
+                                    $set('value', null);
+                                } else {
+                                    $set('plan_id', null);
+                                    $set('grant_billing_period', null);
+                                    $set('granted_months', null);
+                                }
+                            }),
+
+                        Forms\Components\Select::make('plan_id')
+                            ->label(__('fields.subscription_plan'))
+                            ->relationship(
+                                'plan',
+                                'name',
+                                fn ($query) => $query->where('active', true)->orderBy('sort_order'),
+                            )
+                            ->getOptionLabelFromRecordUsing(fn (Plan $record): string => $record->name)
+                            ->searchable()
+                            ->preload()
+                            ->required(fn (Get $get): bool => $get('type') === PlatformCoupon::TYPE_PLAN_GRANT)
+                            ->visible(fn (Get $get): bool => $get('type') === PlatformCoupon::TYPE_PLAN_GRANT)
+                            ->native(false),
+
+                        Forms\Components\Radio::make('grant_billing_period')
+                            ->label(__('fields.subscription_coupon_grant_billing_period'))
+                            ->options([
+                                SubscriptionPricingService::BILLING_MONTHLY => __('fields.monthly'),
+                                SubscriptionPricingService::BILLING_YEARLY => __('fields.yearly'),
+                            ])
+                            ->default(SubscriptionPricingService::BILLING_MONTHLY)
+                            ->required(fn (Get $get): bool => $get('type') === PlatformCoupon::TYPE_PLAN_GRANT)
+                            ->visible(fn (Get $get): bool => $get('type') === PlatformCoupon::TYPE_PLAN_GRANT)
+                            ->inline(),
+
+                        Forms\Components\TextInput::make('granted_months')
+                            ->label(__('fields.subscription_coupon_granted_months'))
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(SubscriptionCouponService::MAX_PLAN_GRANT_MONTHS)
+                            ->step(1)
+                            ->suffix(__('fields.subscription_coupon_granted_months_suffix'))
+                            ->required(fn (Get $get): bool => $get('type') === PlatformCoupon::TYPE_PLAN_GRANT)
+                            ->visible(fn (Get $get): bool => $get('type') === PlatformCoupon::TYPE_PLAN_GRANT)
+                            ->helperText(__('fields.subscription_coupon_granted_months_hint', [
+                                'max' => SubscriptionCouponService::MAX_PLAN_GRANT_MONTHS,
+                            ])),
 
                         Forms\Components\TextInput::make('value')
                             ->label(fn (Get $get): string => $get('type') === PlatformCoupon::TYPE_FIXED
                                 ? __('fields.subscription_coupon_fixed_value')
                                 : __('fields.subscription_coupon_percent_value'))
                             ->numeric()
-                            ->required()
+                            ->required(fn (Get $get): bool => in_array($get('type'), [
+                                PlatformCoupon::TYPE_PERCENT,
+                                PlatformCoupon::TYPE_FIXED,
+                            ], true))
+                            ->visible(fn (Get $get): bool => in_array($get('type'), [
+                                PlatformCoupon::TYPE_PERCENT,
+                                PlatformCoupon::TYPE_FIXED,
+                            ], true))
                             ->minValue(0)
                             ->maxValue(fn (Get $get) => $get('type') === PlatformCoupon::TYPE_PERCENT ? 100 : null)
                             ->suffix(fn (Get $get): ?string => $get('type') === PlatformCoupon::TYPE_PERCENT ? '%' : main_currency_iso_code()),
@@ -117,14 +177,32 @@ class PlatformCouponResource extends Resource
 
                 Tables\Columns\TextColumn::make('type')
                     ->label(__('fields.subscription_coupon_type'))
-                    ->formatStateUsing(fn (string $state): string => $state === PlatformCoupon::TYPE_FIXED
-                        ? __('fields.subscription_coupon_type_fixed')
-                        : __('fields.subscription_coupon_type_percent'))
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        PlatformCoupon::TYPE_FIXED => __('fields.subscription_coupon_type_fixed'),
+                        PlatformCoupon::TYPE_PLAN_GRANT => __('fields.subscription_coupon_type_plan_grant'),
+                        default => __('fields.subscription_coupon_type_percent'),
+                    })
                     ->badge(),
+
+                Tables\Columns\TextColumn::make('plan.name')
+                    ->label(__('fields.subscription_plan'))
+                    ->placeholder('—')
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('value')
                     ->label(__('fields.value'))
                     ->formatStateUsing(function ($state, PlatformCoupon $record): string {
+                        if ($record->isPlanGrant()) {
+                            $periodLabel = $record->grantBillingPeriod() === SubscriptionPricingService::BILLING_YEARLY
+                                ? __('fields.yearly')
+                                : __('fields.monthly');
+
+                            return __('fields.subscription_coupon_plan_grant_summary', [
+                                'count' => $record->grantedMonths(),
+                                'period' => $periodLabel,
+                            ]);
+                        }
+
                         if ($record->isPercent()) {
                             return rtrim(rtrim(number_format((float) $state, 2, '.', ''), '0'), '.') . '%';
                         }

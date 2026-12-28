@@ -161,6 +161,20 @@ class ManageSubscription extends Component
 
         try {
             $coupon = SubscriptionCouponService::instance()->findUsable($this->couponCode, $client);
+
+            if ($coupon->isPlanGrant()) {
+                $this->selectedPlanId = (int) $coupon->plan_id;
+                $this->billingPeriod = $coupon->grantBillingPeriod();
+
+                if (! Plan::query()->whereKey($this->selectedPlanId)->exists()) {
+                    throw new \InvalidArgumentException(__('fields.subscription_coupon_invalid'));
+                }
+            } elseif (! Plan::query()->whereKey($this->selectedPlanId)->exists()) {
+                fns()->sendWarning(__('fields.subscription_select_plan_first'));
+
+                return;
+            }
+
             $this->appliedCouponId = $coupon->id;
             $this->couponCode = $coupon->code;
             fns()->sendSuccess(__('fields.subscription_coupon_applied'));
@@ -593,17 +607,19 @@ class ManageSubscription extends Component
         $this->billingPostcode = $billing['postcode'];
     }
 
-    protected function resolveSelectedCoupon($client): ?PlatformCoupon
+    protected function resolveSelectedCoupon($client, ?Plan $plan = null): ?PlatformCoupon
     {
         if (! $this->appliedCouponId) {
             return null;
         }
 
+        $plan ??= Plan::query()->find($this->selectedPlanId);
+
         try {
             $couponModel = PlatformCoupon::query()->find($this->appliedCouponId);
 
             return $couponModel
-                ? SubscriptionCouponService::instance()->findUsable($couponModel->code, $client)
+                ? SubscriptionCouponService::instance()->findUsable($couponModel->code, $client, $plan)
                 : null;
         } catch (\InvalidArgumentException $e) {
             $this->clearAppliedCoupon(false);
@@ -706,7 +722,7 @@ class ManageSubscription extends Component
             try {
                 $couponModel = PlatformCoupon::query()->find($this->appliedCouponId);
                 $coupon = $couponModel
-                    ? SubscriptionCouponService::instance()->findUsable($couponModel->code, $client)
+                    ? SubscriptionCouponService::instance()->findUsable($couponModel->code, $client, $plan)
                     : null;
             } catch (\InvalidArgumentException $e) {
                 $this->clearAppliedCoupon(false);
@@ -897,7 +913,7 @@ class ManageSubscription extends Component
             try {
                 $couponModel = PlatformCoupon::query()->find($this->appliedCouponId);
                 $coupon = $couponModel
-                    ? SubscriptionCouponService::instance()->findUsable($couponModel->code, $client)
+                    ? SubscriptionCouponService::instance()->findUsable($couponModel->code, $client, $plan)
                     : null;
             } catch (\InvalidArgumentException $e) {
                 $this->clearAppliedCoupon(false);
@@ -969,7 +985,11 @@ class ManageSubscription extends Component
             return $quote;
         }
 
-        return SubscriptionCouponService::instance()->applyToQuote($quote, $coupon);
+        if ($coupon->isPlanGrant() && (int) $coupon->plan_id !== (int) $plan->id) {
+            return $quote;
+        }
+
+        return SubscriptionCouponService::instance()->applyToQuote($quote, $coupon, $plan);
     }
 
     public function formatPlanPrice(Plan $plan, ?string $billingPeriod = null): string

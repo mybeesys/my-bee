@@ -25,6 +25,7 @@ class Subscription extends BaseModel
         'tax_amount' => 'float',
         'tax_percent' => 'float',
         'discount_amount' => 'float',
+        'coupon_granted_months' => 'integer',
         'original_price_ex_tax' => 'float',
         'original_tax_amount' => 'float',
         'original_price' => 'float',
@@ -124,8 +125,8 @@ class Subscription extends BaseModel
 
         if ($coupon) {
             // Re-validate at subscribe time (race / reuse).
-            $coupon = SubscriptionCouponService::instance()->findUsable($coupon->code, $client);
-            $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon);
+            $coupon = SubscriptionCouponService::instance()->findUsable($coupon->code, $client, $plan);
+            $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon, $plan);
             $discountAmount = (float) ($quote['discount_amount'] ?? 0);
         }
 
@@ -142,6 +143,9 @@ class Subscription extends BaseModel
                 'platform_coupon_id' => $coupon?->id,
                 'coupon_code' => $coupon?->code,
                 'discount_amount' => $coupon ? $discountAmount : null,
+                'coupon_granted_months' => filled($quote['coupon_granted_months'] ?? null)
+                    ? (int) $quote['coupon_granted_months']
+                    : null,
             ]);
 
             if ($coupon) {

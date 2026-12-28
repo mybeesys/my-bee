@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API\V1;
 
 use App\Http\Controllers\API\BaseController;
+use App\Models\Plan;
 use App\Services\SubscriptionApiService;
 use App\Services\SubscriptionCouponService;
 use Illuminate\Http\Request;
@@ -83,7 +84,8 @@ class ClientSubscriptionController extends BaseController
 
         try {
             $client = SubscriptionApiService::instance()->resolveClient();
-            $coupon = SubscriptionCouponService::instance()->findUsable($data['couponCode'], $client);
+            $plan = Plan::query()->where('active', true)->findOrFail((int) $data['planId']);
+            $coupon = SubscriptionCouponService::instance()->findUsable($data['couponCode'], $client, $plan);
             $quote = SubscriptionApiService::instance()->quote(
                 (int) $data['planId'],
                 $data['billingPeriod'] ?? null,

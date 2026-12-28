@@ -188,8 +188,8 @@ class HyperPayCheckoutService
         $quote = $pricing->quote($plan, $billingPeriod);
 
         if ($coupon) {
-            $coupon = SubscriptionCouponService::instance()->findUsable($coupon->code, $client);
-            $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon);
+            $coupon = SubscriptionCouponService::instance()->findUsable($coupon->code, $client, $plan);
+            $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon, $plan);
         }
 
         return $quote;
@@ -389,7 +389,9 @@ class HyperPayCheckoutService
         }
 
         try {
-            return SubscriptionCouponService::instance()->findUsable($payment->coupon_code, $payment->client);
+            $plan = $payment->plan;
+
+            return SubscriptionCouponService::instance()->findUsable($payment->coupon_code, $payment->client, $plan);
         } catch (InvalidArgumentException) {
             return null;
         }

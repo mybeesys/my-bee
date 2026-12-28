@@ -61,8 +61,8 @@ class SubscriptionRenewalRequestService
             $quote = $pricing->quote($plan, $period);
 
             if ($coupon) {
-                $coupon = SubscriptionCouponService::instance()->findUsable($coupon->code, $lockedClient);
-                $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon);
+                $coupon = SubscriptionCouponService::instance()->findUsable($coupon->code, $lockedClient, $plan);
+                $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon, $plan);
             }
 
             $request = SubscriptionRenewalRequest::create([
@@ -176,7 +176,9 @@ class SubscriptionRenewalRequestService
         }
 
         try {
-            return SubscriptionCouponService::instance()->findUsable($code, $client);
+            $plan = $request->plan ?? Plan::query()->find($request->plan_id);
+
+            return SubscriptionCouponService::instance()->findUsable($code, $client, $plan);
         } catch (InvalidArgumentException) {
             return null;
         }

@@ -213,9 +213,9 @@ class HyperPayCheckoutController extends Controller
         if (filled($payment->coupon_code)) {
             try {
                 $coupon = $payment->platformCoupon
-                    ?? SubscriptionCouponService::instance()->findUsable($payment->coupon_code, $payment->client);
+                    ?? SubscriptionCouponService::instance()->findUsable($payment->coupon_code, $payment->client, $plan);
                 if ($coupon) {
-                    $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon);
+                    $quote = SubscriptionCouponService::instance()->applyToQuote($quote, $coupon, $plan);
                 }
             } catch (\Throwable) {
                 // Keep the uncouponed quote; charged amount still comes from the payment row.

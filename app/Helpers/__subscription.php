@@ -52,27 +52,6 @@ if (!function_exists('subscription_store_plan')) {
     }
 }
 
-if (!function_exists('subscription_trial_days')) {
-    function subscription_trial_days(?\App\Models\Client $client = null): ?int
-    {
-        $client ??= get_client();
-
-        if (! $client) {
-            return null;
-        }
-
-        $plan = get_plan_for_client($client);
-
-        if (! $plan) {
-            return null;
-        }
-
-        $days = (int) $plan->restrict_account_after_days;
-
-        return $days > 0 ? $days : null;
-    }
-}
-
 if (!function_exists('subscription_trial_expires_at')) {
     function subscription_trial_expires_at(?\App\Models\Client $client = null): ?\Carbon\Carbon
     {
@@ -82,19 +61,46 @@ if (!function_exists('subscription_trial_expires_at')) {
             return null;
         }
 
-        $days = subscription_trial_days($client);
-
-        if ($days === null) {
-            return null;
-        }
-
         $subscription = $client->subscription;
 
         if (! $subscription?->start_date) {
             return null;
         }
 
+        $couponMonths = (int) ($subscription->coupon_granted_months ?? 0);
+
+        if ($couponMonths > 0) {
+            return \Carbon\Carbon::parse($subscription->start_date)->addMonths($couponMonths)->endOfDay();
+        }
+
+        $plan = get_plan_for_client($client);
+        $days = (int) ($plan?->restrict_account_after_days ?? 0);
+
+        if ($days <= 0) {
+            return null;
+        }
+
         return \Carbon\Carbon::parse($subscription->start_date)->addDays($days)->endOfDay();
+    }
+}
+
+if (!function_exists('subscription_trial_days')) {
+    function subscription_trial_days(?\App\Models\Client $client = null): ?int
+    {
+        $client ??= get_client();
+
+        if (! $client) {
+            return null;
+        }
+
+        $subscription = $client->subscription;
+        $expiresAt = subscription_trial_expires_at($client);
+
+        if (! $subscription?->start_date || $expiresAt === null) {
+            return null;
+        }
+
+        return max(1, (int) \Carbon\Carbon::parse($subscription->start_date)->startOfDay()->diffInDays($expiresAt));
     }
 }
 
