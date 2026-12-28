@@ -3,6 +3,7 @@
 namespace App\Filament\Tenant\Pages;
 
 use App\Filament\Tenant\Pages\ChooseRegistrationPlan;
+use App\Filament\Tenant\Pages\Dashboard;
 use App\Models\Client;
 use App\Models\Plan;
 use App\Models\Subscription;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Rules\InternationalPhoneRule;
 use App\Rules\UniqueClientAttributeRule;
 use App\Rules\UniqueTenantNameRule;
+use App\Services\ReferralService;
 use App\Services\RoleService;
 use App\Services\SubscriptionPricingService;
 use App\Services\TenantNamingService;
@@ -375,6 +377,8 @@ class RegisterTenant extends BaseRegisterTenant
 
             $this->tenant = TenantService::instance()->createTenant($client, $tenantData);
 
+            $this->attributeRegistrationReferral($user);
+
             Filament::auth()->login($user);
             session()->regenerate();
 
@@ -394,14 +398,54 @@ class RegisterTenant extends BaseRegisterTenant
             return;
         }
 
-        $this->applyRegistrationPlanSubscription($client);
+        try {
+            $this->applyRegistrationPlanSubscription($client);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
 
         clear_registration_paid_client();
         $client->refresh();
 
-        $redirectUrl = Filament::getUrl($this->tenant);
+        $redirectUrl = $this->registrationRedirectUrl($client, $this->tenant);
 
         $this->redirect($redirectUrl, navigate: FilamentView::hasSpaMode() && is_app_url($redirectUrl));
+    }
+
+    protected function getRedirectUrl(): ?string
+    {
+        if (! $this->tenant instanceof Tenant) {
+            return null;
+        }
+
+        $client = tenant_client();
+
+        if (! $client) {
+            return Dashboard::getUrl(['tenant' => $this->tenant]);
+        }
+
+        return $this->registrationRedirectUrl($client, $this->tenant);
+    }
+
+    protected function registrationRedirectUrl(Client $client, Tenant $tenant): string
+    {
+        $client->refresh();
+
+        if ($client->hasPendingPaidRegistration()) {
+            return ChooseRegistrationPlan::getUrl();
+        }
+
+        return Dashboard::getUrl(['tenant' => $tenant]);
+    }
+
+    protected function attributeRegistrationReferral(User $user): void
+    {
+        try {
+            app(ReferralService::class)->attributeSignup($user, request('ref'), request());
+            app(ReferralService::class)->claimGuestLinksForVerifiedUser($user);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     protected function applyRegistrationPlanSubscription(Client $client): void

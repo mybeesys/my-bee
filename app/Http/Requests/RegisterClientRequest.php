@@ -34,6 +34,8 @@ class RegisterClientRequest extends BaseRequest
             'firebase_token' => ['nullable', 'string'],
             'device_token' => ['nullable', 'string'],
             'device_id' => ['nullable', 'string'],
+            'ref' => ['nullable', 'string', 'max:64'],
+            'referral_code' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

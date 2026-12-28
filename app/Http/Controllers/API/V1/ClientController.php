@@ -16,6 +16,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\DevicePushTokenPersister;
+use App\Services\ReferralService;
 use App\Services\RoleService;
 use App\Services\TenantService;
 use Illuminate\Http\Request;
@@ -64,6 +65,12 @@ class ClientController extends BaseController
             Subscription::subscribe(Plan::firstWhere('price', 0), $client);
 
             app(DevicePushTokenPersister::class)->persist($user, $request);
+            app(ReferralService::class)->attributeSignup(
+                $user,
+                $request->input('ref') ?? $request->input('referral_code'),
+                $request,
+            );
+            app(ReferralService::class)->claimGuestLinksForVerifiedUser($user);
 
             $token = $user->createToken("API token of " . $user->full_name)->plainTextToken;
 

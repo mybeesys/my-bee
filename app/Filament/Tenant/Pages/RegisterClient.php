@@ -10,6 +10,7 @@ use App\Rules\UniqueClientAttributeRule;
 use App\Rules\InternationalPhoneRule;
 use App\Rules\NumWords;
 use App\Rules\UniqueTenantItemRule;
+use App\Services\ReferralService;
 use App\Services\RoleService;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use DanHarrin\LivewireRateLimiting\WithRateLimiting;
@@ -47,6 +48,18 @@ class RegisterClient extends SimplePage
     protected static string $view = 'filament.tenant.pages.auth.register';
 
     protected static string $layout = 'filament.tenant.layout.login';
+
+    protected static ?string $slug = 'register';
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
+    public static function isDiscovered(): bool
+    {
+        return false;
+    }
 
     /**
      * @var array<string, mixed> | null
@@ -109,6 +122,9 @@ class RegisterClient extends SimplePage
             ]);
 
             Subscription::subscribe(Plan::query()->where('code', Plan::CODE_FREE)->first() ?? Plan::firstWhere('price', 0), $client);
+
+            app(ReferralService::class)->attributeSignup($user, request('ref'), request());
+            app(ReferralService::class)->claimGuestLinksForVerifiedUser($user);
 
             app()->bind(
                 \Illuminate\Auth\Listeners\SendEmailVerificationNotification::class,

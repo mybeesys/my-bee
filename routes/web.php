@@ -84,6 +84,10 @@ Route::match(['get', 'head', 'post'], '/auth/login', function () {
 Route::post('/login', [\App\Http\Controllers\PanelLoginController::class, 'store'])
     ->name('login.store');
 
+Route::get('/r/{code}', [\App\Http\Controllers\ReferralLandingController::class, 'show'])
+    ->where('code', '[A-Za-z0-9_-]+')
+    ->name('referrals.landing');
+
 Route::get('/einvoice/{uid}', [\App\Http\Controllers\PublicInvoiceController::class, 'show'])
     ->name('public.invoice.show');
 

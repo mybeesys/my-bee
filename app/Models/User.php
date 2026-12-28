@@ -67,7 +67,8 @@ class User extends Authenticatable implements MustVerifyEmail, HasTenants, Filam
         'device_id' => 'string',
         'fcm_token' => 'string',
         'settings' => 'array',
-        'referral_code' => 'string'
+        'referral_code' => 'string',
+        'referred_by_link_id' => 'integer',
     ];
 
 
@@ -76,6 +77,16 @@ class User extends Authenticatable implements MustVerifyEmail, HasTenants, Filam
     public function tenant(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    public function referralLinks(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ReferralLink::class);
+    }
+
+    public function referredByLink(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(ReferralLink::class, 'referred_by_link_id');
     }
 
     public function getNameAttribute()
@@ -135,9 +146,15 @@ class User extends Authenticatable implements MustVerifyEmail, HasTenants, Filam
 
     public function markPhoneAsVerified()
     {
-        return $this->forceFill([
+        $saved = $this->forceFill([
             'phone_verified_at' => $this->freshTimestamp(),
         ])->save();
+
+        if ($saved) {
+            app(\App\Services\ReferralService::class)->onUserVerified($this);
+        }
+
+        return $saved;
     }
 
     public function setVerificationCode($code)

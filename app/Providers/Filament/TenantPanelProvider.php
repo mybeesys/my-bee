@@ -8,10 +8,12 @@ use App\Filament\Tenant\Pages\CustomSettings;
 use App\Filament\Tenant\Pages\Dashboard;
 use App\Filament\Tenant\Pages\EditTenantProfile;
 use App\Filament\Tenant\Pages\LoginTenant;
+use App\Filament\Tenant\Pages\RegisterClient;
 use App\Filament\Tenant\Pages\RegisterTenant;
 use App\Filament\Tenant\Pages\TenantUserProfile;
 use App\Http\Controllers\HyperPayCheckoutController;
 use App\Http\Controllers\PanelLoginController;
+use App\Http\Controllers\ReferralLandingController;
 use App\Http\Middleware\ApplyTenantScopes;
 use App\Http\Middleware\FilamentPanelsUserSettings;
 use App\Models\Tenant;
@@ -74,6 +76,10 @@ class TenantPanelProvider extends PanelProvider
                 Route::post('/login', [PanelLoginController::class, 'store'])
                     ->name('auth.login.store');
 
+                Route::get('/r/{code}', [ReferralLandingController::class, 'show'])
+                    ->where('code', '[A-Za-z0-9_-]+')
+                    ->name('referrals.panel.landing');
+
                 Route::middleware([Authenticate::class])->group(function (): void {
                     Route::get('/subscription/pay/{uid}', [HyperPayCheckoutController::class, 'show'])
                         ->name('hyperpay.checkout');
@@ -118,6 +124,7 @@ class TenantPanelProvider extends PanelProvider
             ])
             ->font('Cairo', provider: GoogleFontProvider::class)
             ->login(LoginTenant::class)
+            ->registration(RegisterClient::class)
             ->colors([
                 'primary' => Color::Yellow,
             ])
@@ -206,6 +213,7 @@ class TenantPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
                 FilamentPanelsUserSettings::class,
+                \App\Http\Middleware\CaptureReferralQuery::class,
                 \App\Http\Middleware\RedirectTenantRootToLogin::class,
             ])
             ->authMiddleware([
